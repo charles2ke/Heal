@@ -1336,3 +1336,73 @@ button.calendar-day:hover {
     transform: none;
   }
 }
+
+.sound-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sound-button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.15rem 0.6rem;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0.85rem 1rem;
+  border: 2px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sound-button:hover {
+  border-color: var(--primary);
+}
+
+.sound-button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.sound-button:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.sound-emoji {
+  grid-row: span 3;
+  font-size: 1.75rem;
+}
+
+.sound-label {
+  font-weight: 700;
+}
+
+.sound-description {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.sound-state {
+  color: var(--primary);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.sound-button[aria-pressed="true"] .sound-state {
+  color: var(--text);
+}
+
+.sound-controls input[type="range"] {
+  width: 10rem;
+  max-width: 100%;
+  accent-color: var(--primary);
+}

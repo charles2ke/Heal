@@ -384,6 +384,112 @@ test.describe('grounding', () => {
   });
 });
 
+test.describe('soothing sounds', () => {
+  // Counts the audio sources the page starts and stops, so the tests know sound really plays.
+  async function watchAudio(page) {
+    await page.addInitScript(() => {
+      globalThis.audioLog = { started: 0, stopped: 0 };
+      // AudioBufferSourceNode has its own start(), with extra options.
+      for (const { prototype } of [AudioScheduledSourceNode, AudioBufferSourceNode]) {
+        for (const [name, count] of [
+          ['start', 'started'],
+          ['stop', 'stopped'],
+        ]) {
+          if (!Object.hasOwn(prototype, name)) continue;
+          const original = prototype[name];
+          prototype[name] = function (...args) {
+            globalThis.audioLog[count]++;
+            return original.apply(this, args);
+          };
+        }
+      }
+    });
+  }
+
+  const audioLog = (page) => page.evaluate(() => globalThis.audioLog);
+
+  test('plays one sound at a time and stops it', async ({ page }) => {
+    await watchAudio(page);
+    await page.goto('/you.html');
+    const status = page.locator('#sound-status');
+    const rain = page.getByRole('button', { name: 'Rain', exact: true });
+    const waves = page.getByRole('button', { name: 'Ocean waves' });
+    await expect(page.locator('#sound-list button')).toHaveCount(4);
+    await expect(rain).toHaveAccessibleDescription('Steady, gentle rainfall.');
+    await expect(rain).toHaveAttribute('aria-pressed', 'false');
+
+    await rain.click();
+    await expect(rain).toHaveAttribute('aria-pressed', 'true');
+    await expect(rain).toContainText('Playing');
+    await expect(status).toHaveText('Playing Rain.');
+    expect(await audioLog(page)).toEqual({ started: 1, stopped: 0 });
+    expect(await page.evaluate(() => typeof AudioContext)).toBe('function');
+
+    await waves.click();
+    await expect(waves).toHaveAttribute('aria-pressed', 'true');
+    await expect(rain).toHaveAttribute('aria-pressed', 'false');
+    await expect(status).toHaveText('Playing Ocean waves.');
+    // The rain stops, and the waves and their swell start.
+    expect(await audioLog(page)).toEqual({ started: 3, stopped: 1 });
+
+    await page.getByLabel('Volume').fill('20');
+    await waves.click();
+    await expect(waves).toHaveAttribute('aria-pressed', 'false');
+    await expect(status).toHaveText('Ocean waves stopped.');
+    expect(await audioLog(page)).toEqual({ started: 3, stopped: 3 });
+    expect(await savedData(page)).toBeNull();
+  });
+
+  test('can be played with the keyboard', async ({ page }) => {
+    await page.goto('/you.html');
+    const hum = page.getByRole('button', { name: 'Gentle hum' });
+    await hum.focus();
+    await page.keyboard.press('Enter');
+    await expect(hum).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Space');
+    await expect(hum).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test.describe('with a timer', () => {
+    test.use({ fixedTime: false });
+
+    test('stops by itself', async ({ page }) => {
+      await watchAudio(page);
+      await page.clock.install({ time: new Date(`${TODAY}T22:00:00Z`) });
+      await page.goto('/you.html');
+      const status = page.locator('#sound-status');
+      const wind = page.getByRole('button', { name: 'Wind' });
+      await page.getByLabel('Stop after').selectOption({ label: '15 minutes' });
+      await wind.click();
+      await expect(status).toHaveText('Playing Wind. It will stop after 15 minutes.');
+
+      // Changing the timer starts it again from now.
+      await page.clock.runFor(10 * 60_000);
+      await page.getByLabel('Stop after').selectOption({ label: '30 minutes' });
+      await expect(status).toHaveText('Playing Wind. It will stop after 30 minutes.');
+      await page.clock.runFor(29 * 60_000);
+      await expect(wind).toHaveAttribute('aria-pressed', 'true');
+
+      await page.clock.runFor(60_000);
+      await expect(wind).toHaveAttribute('aria-pressed', 'false');
+      await expect(status).toHaveText('Wind stopped after 30 minutes.');
+      const { started, stopped } = await audioLog(page);
+      expect(stopped).toBe(started);
+    });
+  });
+
+  test('explains when the browser cannot play sounds', async ({ page }) => {
+    await page.addInitScript(() => {
+      delete globalThis.AudioContext;
+      delete globalThis.webkitAudioContext;
+    });
+    await page.goto('/you.html');
+    await expect(page.locator('#sounds-unsupported')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Rain', exact: true })).toBeDisabled();
+    await expect(page.getByLabel('Volume')).toBeDisabled();
+  });
+});
+
 test('the support panel links to free helplines safely', async ({ page }) => {
   await page.goto('/you.html');
   const support = page.locator('#support');
