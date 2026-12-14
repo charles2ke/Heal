@@ -123,6 +123,29 @@
       </div>
     </section>
 
+    <section class="panel" id="sounds" aria-labelledby="sounds-heading">
+      <h2 id="sounds-heading">Soothing sounds</h2>
+      <p>Play a calming sound to help you relax, focus or fall asleep. Choose a sound to play it, and choose it again to stop.</p>
+      <p id="sounds-unsupported" hidden><strong>This browser can't play sounds.</strong></p>
+      <ul class="sound-list" id="sound-list"></ul>
+      <div class="breathe-controls sound-controls">
+        <div class="breathe-field">
+          <label for="sound-volume">Volume</label>
+          <input type="range" id="sound-volume" min="0" max="100" step="5" value="60">
+        </div>
+        <div class="breathe-field">
+          <label for="sound-timer">Stop after</label>
+          <select id="sound-timer">
+            <option value="0">Until I stop</option>
+            <option value="15">15 minutes</option>
+            <option value="30">30 minutes</option>
+            <option value="60">1 hour</option>
+          </select>
+        </div>
+      </div>
+      <p class="status" role="status" id="sound-status"></p>
+    </section>
+
     <section class="panel" id="gratitude" aria-labelledby="gratitude-heading">
       <h2 id="gratitude-heading">Three good things</h2>
       <p>Noticing what went well, however small, helps you see the good around you.</p>

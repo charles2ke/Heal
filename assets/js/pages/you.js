@@ -1,4 +1,5 @@
 import { addDays, dayLabel, formatDay, formatLongDay, lastNDays } from '../dates.js';
+import { SOUNDS, SoundPlayer, soundFor, volumeGain } from '../sounds.js';
 import { LIMITS } from '../store.js';
 import { announce, el, hiddenText, startPage } from '../ui.js';
 import {
@@ -321,4 +322,107 @@ groundBack.addEventListener('click', () => {
   showGrounding(groundIndex - 1);
   // Back is hidden on the first step, so keep focus on the exercise.
   if (groundBack.hidden) groundNext.focus();
+});
+
+// Soothing sounds. Like grounding, nothing is saved. Sounds keep playing when
+// the page is in the background, so they can help you fall asleep.
+const soundList = document.getElementById('sound-list');
+const soundVolume = document.getElementById('sound-volume');
+const soundTimer = document.getElementById('sound-timer');
+const soundStatus = document.getElementById('sound-status');
+const player = new SoundPlayer();
+let soundTimeout = null;
+
+function timerText(minutes) {
+  if (!minutes) return '';
+  return minutes === 60 ? ' It will stop after 1 hour.' : ` It will stop after ${minutes} minutes.`;
+}
+
+function showPlaying() {
+  const playing = player.playing?.id;
+  for (const button of soundList.querySelectorAll('button')) {
+    const pressed = button.dataset.sound === playing;
+    button.setAttribute('aria-pressed', String(pressed));
+    button.querySelector('.sound-state').textContent = pressed ? 'Playing' : 'Play';
+  }
+}
+
+function setSoundTimer() {
+  clearTimeout(soundTimeout);
+  soundTimeout = null;
+  const minutes = Number(soundTimer.value);
+  if (!player.playing || !minutes) return;
+  soundTimeout = setTimeout(() => {
+    const { label } = player.playing;
+    stopSound();
+    announce(soundStatus, `${label} stopped after ${minutes === 60 ? '1 hour' : `${minutes} minutes`}.`);
+  }, minutes * 60_000);
+}
+
+function stopSound() {
+  player.stop();
+  clearTimeout(soundTimeout);
+  soundTimeout = null;
+  showPlaying();
+}
+
+function toggleSound(id) {
+  const sound = soundFor(id);
+  if (player.playing?.id === id) {
+    stopSound();
+    announce(soundStatus, `${sound.label} stopped.`);
+    return;
+  }
+  try {
+    player.play(sound);
+  } catch {
+    stopSound();
+    announce(soundStatus, "Sorry, this browser couldn't play that sound.");
+    return;
+  }
+  showPlaying();
+  setSoundTimer();
+  announce(soundStatus, `Playing ${sound.label}.${timerText(Number(soundTimer.value))}`);
+}
+
+soundList.replaceChildren(
+  ...SOUNDS.map((sound) =>
+    el(
+      'li',
+      {},
+      el(
+        'button',
+        {
+          className: 'sound-button',
+          attrs: {
+            type: 'button',
+            'aria-pressed': 'false',
+            'aria-labelledby': `sound-${sound.id}-label`,
+            'aria-describedby': `sound-${sound.id}-description`,
+            'data-sound': sound.id,
+            disabled: !player.supported,
+          },
+          on: { click: () => toggleSound(sound.id) },
+        },
+        el('span', { className: 'sound-emoji', attrs: { 'aria-hidden': 'true' }, text: sound.emoji }),
+        el('span', { className: 'sound-label', attrs: { id: `sound-${sound.id}-label` }, text: sound.label }),
+        el('span', { className: 'sound-description', attrs: { id: `sound-${sound.id}-description` }, text: sound.description }),
+        el('span', { className: 'sound-state', attrs: { 'aria-hidden': 'true' }, text: 'Play' }),
+      ),
+    ),
+  ),
+);
+
+if (player.supported) {
+  player.setVolume(volumeGain(soundVolume.value));
+} else {
+  document.getElementById('sounds-unsupported').hidden = false;
+  soundVolume.disabled = true;
+  soundTimer.disabled = true;
+}
+
+soundVolume.addEventListener('input', () => player.setVolume(volumeGain(soundVolume.value)));
+soundTimer.addEventListener('change', () => {
+  setSoundTimer();
+  if (player.playing) announce(soundStatus, `Playing ${player.playing.label}.${timerText(Number(soundTimer.value))}`);
 });
