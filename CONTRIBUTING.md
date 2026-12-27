@@ -1,0 +1,34 @@
+# Contributing to Heal
+
+Thanks for helping. Heal is a small, static, browser-only web app, so contributions should keep it simple, private and working offline.
+
+## Ground rules
+
+- **Privacy first.** No accounts, analytics, tracking, external requests or third-party scripts. Data stays in the browser's local storage.
+- **No build step.** Plain HTML, CSS and JavaScript modules. Keep the Content Security Policy in each page intact (`'self'` only).
+- **Accessible and calm.** Work with a keyboard and screen reader, in light and dark themes, on phones and computers.
+- **Not a medical service.** Don't add wording that suggests diagnosis or crisis care.
+- Security problems go through [SECURITY.md](SECURITY.md), not public issues.
+
+## Making a change
+
+1. Fork the repository and create a branch from `main`.
+2. Run it locally with `npm start` (needs Python 3), then open http://127.0.0.1:4173.
+3. If you add, remove or change a page or anything under `assets/`, run `npm run sw:version`. If you change `assets/icon.svg`, run `npm run icons` first.
+4. If you change how a page looks, run `npm run readme:screenshots` to refresh `docs/images/`.
+5. Run the tests:
+
+   ```sh
+   npm ci
+   npx playwright install chromium   # first time only
+   npm run lint
+   npm test
+   npm run test:e2e
+   ```
+
+6. Add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) for anything people will notice.
+7. Open a pull request that explains what changed and why. CI lints, runs `npm audit --audit-level=high` and both test suites, and links the screenshots.
+
+## Licence
+
+By contributing, you agree that your contribution is licensed under the [GNU AGPL v3.0](LICENSE), like the rest of Heal.

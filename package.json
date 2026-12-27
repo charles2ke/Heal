@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Small, private, everyday actions that help heal yourself, each other and the world.",
   "scripts": {
+    "lint": "eslint .",
     "test": "node --test \"tests/unit/*.test.js\"",
     "start": "python3 -m http.server 4173 --bind 127.0.0.1",
     "test:e2e": "playwright test",
@@ -19,6 +20,7 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@playwright/test": "^1.65.1"
+    "@playwright/test": "1.66.1",
+    "eslint": "10.17.0"
   }
 }

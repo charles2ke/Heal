@@ -109,11 +109,12 @@ npm start   # needs Python 3; serves http://127.0.0.1:4173
 ```sh
 npm ci
 npx playwright install chromium   # first time only
+npm run lint                      # lint the code
 npm test                          # unit tests (Node's built-in test runner)
 npm run test:e2e                  # Playwright tests on desktop Chrome and Pixel 7
 ```
 
-The Playwright run starts its own server and saves full-page screenshots of every page, in light and dark themes, to `screenshots/`. On each pull request, CI runs both test suites and comments with links to the screenshots and the Playwright report.
+The Playwright run starts its own server and saves full-page screenshots of every page, in light and dark themes, to `screenshots/`. On each pull request and push to `main`, CI lints the code, runs `npm audit --audit-level=high` and both test suites, and on pull requests comments with links to the screenshots and the Playwright report.
 
 ## Change it
 
@@ -132,6 +133,53 @@ npm run readme:screenshots
 ```
 
 GitHub Pages publishes Heal from the `main` branch, at [charles2ke.github.io/heal](https://charles2ke.github.io/heal/), so changes go live soon after they're merged.
+
+## How it's built
+
+- **Architecture.** A static progressive web app: five HTML pages, plain CSS and JavaScript modules under `assets/`, a web app manifest and a service worker (`sw.js`). No build step, no backend, no accounts, no analytics and no third-party scripts. Each page sets a Content Security Policy that only allows Heal's own files. Data lives in the browser's local storage; export and import are the only way it moves.
+- **Deployment.** GitHub Pages publishes the `main` branch as-is. There's no deploy workflow, staging site or rollback tooling: to roll back, revert the commit on `main`. Browsers pick up a new version when `sw.js` changes (`npm run sw:version`).
+- **Environment and secrets.** None. Heal needs no environment variables, API keys or server configuration, and the repository should never contain any. CI uses only GitHub's built-in token, with read-only contents permission and pull-request write access limited to the job that posts the screenshot comment.
+
+### Operations and release checklist
+
+| Area | Status |
+|---|---|
+| CI | `.github/workflows/ci.yml` runs `npm run lint`, `npm audit --audit-level=high`, unit tests and Playwright tests on pull requests and pushes to `main`. Check the badge above or the Actions tab for the current result; it isn't guaranteed green. |
+| Dependency updates | Dependabot (`.github/dependabot.yml`) checks npm packages and GitHub Actions weekly and opens update pull requests. Actions in CI are pinned to commit SHAs. npm packages (`@playwright/test`, `eslint`) are development-only; nothing from npm is shipped to the site. |
+| Code scanning | GitHub's default CodeQL setup runs on the repository. Its alerts couldn't be read for this checklist, so no claim is made that there are none; maintainers should check the Security tab. |
+| Vulnerability reports | See [SECURITY.md](SECURITY.md). |
+| Releases and changelog | No release has been tagged yet; `main` is the live version and `package.json` is at `0.1.0`. Notable changes go under **Unreleased** in [CHANGELOG.md](CHANGELOG.md); see [Release a version](#release-a-version). |
+| Contributing | See [CONTRIBUTING.md](CONTRIBUTING.md). |
+| Monitoring, logging, alerting, backups | N/A: there's no server and Heal collects no telemetry. Users back up their own data with **Export**. |
+| Database, migrations, secrets rotation | N/A: no backend, database or secrets. |
+| Authentication, rate limiting | N/A: no accounts or APIs. |
+| Input validation | User input is stored only in the browser and shown with text, not HTML. Imported files must be valid JSON in Heal's export format; other files are rejected without changing existing data, and invalid entries are dropped (see `parseImport` in `assets/js/impact.js`). The Content Security Policy blocks inline and third-party scripts as a second line of defence. |
+| Secrets in the repository | No secrets are needed or expected. The full git history hasn't been scanned for this checklist; turning on secret scanning (below) is the way to check it. |
+| Timeouts, retries, graceful shutdown | N/A: there's no server process or outgoing API call. The service worker serves cached files when the network is unavailable. |
+| Load, availability, environments | Static files served by GitHub Pages, so load and availability depend on GitHub Pages; Heal has no service-level agreement of its own. There's no separate staging or production stage: `main` is the live site, and pull requests are checked by CI and their screenshots before merging. |
+
+### Release a version
+
+Releases are optional snapshots: the site always serves `main`. To cut one, using [semantic versioning](https://semver.org/) starting from `0.1.0`:
+
+1. On a branch, set the version with `npm version <version> --no-git-tag-version` (for the first release, `package.json` already says `0.1.0`).
+2. In `CHANGELOG.md`, rename **Unreleased** to `[<version>] - YYYY-MM-DD` and add a new empty **Unreleased** section above it.
+3. Run `npm run sw:version` if any page or asset changed, open a pull request and merge it once CI passes.
+4. Tag the merge commit on `main` and publish a GitHub release with the changelog entry:
+
+   ```sh
+   git tag -a v<version> -m "Heal <version>"
+   git push origin v<version>
+   gh release create v<version> --title "Heal <version>" --notes-file <notes>
+   ```
+
+Still to confirm in the repository and Pages settings (not verifiable from the code):
+
+- Private vulnerability reporting is turned on (**Settings → Code security**).
+- Dependabot alerts and security updates are turned on, and CodeQL alerts are reviewed.
+- Branch protection on `main` requires the CI checks and a review before merging.
+- GitHub Pages is set to deploy from `main` with **Enforce HTTPS** on.
+- Secret scanning and push protection are turned on, where available.
 
 ## Licence
 
