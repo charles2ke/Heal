@@ -1,10 +1,10 @@
 // Heal's service worker. It keeps a copy of Heal's pages, styles and scripts in
-// this browser, so Heal works offline. It never reads or sends your data, which
-// stays in this browser's local storage.
+// this browser, so Heal works offline. It does not access saved entries, but
+// forwards page requests, including their query strings, to the network.
 //
 // `npm run sw:version` writes VERSION and ASSETS (see scripts/sw-version.js).
 
-const VERSION = '6353a8c9a762';
+const VERSION = '46ec107c24ba';
 const ASSETS = [
   'assets/css/styles.css',
   'assets/icon.svg',

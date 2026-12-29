@@ -4,7 +4,7 @@ Thanks for helping. Heal is a small, static, browser-only web app, so contributi
 
 ## Ground rules
 
-- **Privacy first.** No accounts, analytics, tracking, external requests or third-party scripts. Data stays in the browser's local storage.
+- **Privacy first.** No accounts, analytics, tracking or third-party scripts. Saved entries stay in the browser's local storage. Action-search text and filters are in the URL and can reach GitHub Pages on reload or when a link is opened.
 - **No build step.** Plain HTML, CSS and JavaScript modules. Keep the Content Security Policy in each page intact (`'self'` only).
 - **Accessible and calm.** Work with a keyboard and screen reader, in light and dark themes, on phones and computers.
 - **Not a medical service.** Don't add wording that suggests diagnosis or crisis care.

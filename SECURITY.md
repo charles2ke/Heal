@@ -1,6 +1,6 @@
 # Security policy
 
-Heal is a static, browser-only web app published with GitHub Pages. It has no server, no accounts, no analytics and no third-party scripts; everything you enter stays in your browser's local storage.
+Heal is a static, browser-only web app published with GitHub Pages. It has no application backend, accounts, analytics or third-party scripts; saved entries stay in your browser's local storage. Action-search text and filters appear in the URL, which can be sent to GitHub Pages when the page is reloaded or a link is opened, and can be shared as part of the link.
 
 ## Supported versions
 

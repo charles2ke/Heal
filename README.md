@@ -82,19 +82,19 @@ Heal turns that mission into small, steady, private actions, in four feature set
 
 ## Privacy
 
-Heal has no accounts, no analytics and no tracking. Everything stays in your browser's local storage, and you can export or delete it at any time from **Your impact**. Sharing a kindness idea only passes the idea and a link to Heal to your device's share menu, or copies them, when you ask.
+Heal has no accounts, no analytics and no tracking. Saved entries stay in your browser's local storage, and you can export or delete them at any time from **Your impact**. Action-search text and filters appear in the URL: they can be shared in the link and sent to GitHub Pages when the page is reloaded or the link is opened. Sharing a kindness idea only passes the idea and a link to Heal to your device's share menu, or copies them, when you ask.
 
 Heal is a self-care companion, not a medical or crisis service. If you or someone else is in immediate danger, call your local emergency number.
 
 ## Use it as an app, and offline
 
-Heal can be installed from the browser, on a phone or a computer: open [charles2ke.github.io/heal](https://charles2ke.github.io/heal/), then use the **Install Heal** button on the home page where the browser offers one, or **Install** / **Add to Home Screen** in the browser's menu. After your first visit, a service worker (`sw.js`) keeps a copy of Heal in the browser, so every page works offline; the home page says when it's ready. It only stores Heal's own pages, scripts and styles, and can't see your data.
+Heal can be installed from the browser, on a phone or a computer: open [charles2ke.github.io/heal](https://charles2ke.github.io/heal/), then use the **Install Heal** button on the home page where the browser offers one, or **Install** / **Add to Home Screen** in the browser's menu. After your first visit, a service worker (`sw.js`) keeps a copy of Heal in the browser, so every page works offline; the home page says when it's ready. It caches Heal's own files and does not access saved entries, but forwards page requests, including their query strings, to the network when online.
 
 On an iPhone or iPad, and for web apps added from Safari on a Mac, the installed app keeps its own data, separate from the browser's. To bring your data across, export it from **Your impact** in the browser and import it in the app.
 
 ## Use it on more than one device
 
-Your data never leaves the device, so nothing syncs by itself. To bring two devices together, export your data on one and import it on the other, choosing **Combine with my data**. Heal keeps everything that's already there and adds what's new, without duplicates and within Heal's usual limits, such as three good things a day. If both devices have a check-in for the same day, the one already there is kept. The spreadsheet (CSV) export is for reading or charting, and can't be imported.
+Your saved entries don't sync by themselves. To bring two devices together, export your data on one and import it on the other, choosing **Combine with my data**. Heal keeps everything that's already there and adds what's new, without duplicates and within Heal's usual limits, such as three good things a day. If both devices have a check-in for the same day, the one already there is kept. The spreadsheet (CSV) export is for reading or charting, and can't be imported.
 
 ## Run it locally
 
@@ -138,7 +138,7 @@ GitHub Pages publishes Heal from the `main` branch, at [charles2ke.github.io/hea
 
 ## How it's built
 
-- **Architecture.** A static progressive web app: five HTML pages, plain CSS and JavaScript modules under `assets/`, a web app manifest and a service worker (`sw.js`). No build step, no backend, no accounts, no analytics and no third-party scripts. Each page sets a Content Security Policy that only allows Heal's own files. Data lives in the browser's local storage; export and import are the only way it moves.
+- **Architecture.** A static progressive web app: five HTML pages, plain CSS and JavaScript modules under `assets/`, a web app manifest and a service worker (`sw.js`). No build step, no backend, no accounts, no analytics and no third-party scripts. Each page sets a Content Security Policy that only allows Heal's own files. Saved entries live in the browser's local storage and can be exported or imported. Action-search text and filters are in the URL and can be sent to GitHub Pages when the page is reloaded or the link is opened.
 - **Deployment.** GitHub Pages publishes the `main` branch as-is. There's no deploy workflow, staging site or rollback tooling: to roll back, revert the commit on `main`. Browsers pick up a new version when `sw.js` changes (`npm run sw:version`).
 - **Environment and secrets.** None. Heal needs no environment variables, API keys or server configuration, and the repository should never contain any. CI uses only GitHub's built-in token, with read-only contents permission and pull-request write access limited to the job that posts the screenshot comment.
 
@@ -155,7 +155,7 @@ GitHub Pages publishes Heal from the `main` branch, at [charles2ke.github.io/hea
 | Monitoring, logging, alerting, backups | N/A: there's no server and Heal collects no telemetry. Users back up their own data with **Export**. |
 | Database, migrations, secrets rotation | N/A: no backend, database or secrets. |
 | Authentication, rate limiting | N/A: no accounts or APIs. |
-| Input validation | User input is stored only in the browser and shown with text, not HTML. Imports must be valid JSON with a Heal app identifier, supported version and data object; invalid envelopes are rejected without changing existing data. Collections that are missing or not arrays are treated as empty, and invalid entries in arrays are dropped. Replace overwrites existing data with the normalized import, which may be empty; non-array collections are not counted as skipped entries (see `parseImport` in `assets/js/impact.js`). The Content Security Policy blocks inline and third-party scripts as a second line of defence. |
+| Input validation | Saved entries stay in the browser and user input is shown with text, not HTML. Action-search text also appears in the URL, as described under [Privacy](#privacy). Imports must be valid JSON with a Heal app identifier, supported version and data object; invalid envelopes are rejected without changing existing data. Collections that are missing or not arrays are treated as empty, and invalid entries in arrays are dropped. Replace overwrites existing data with the normalized import, which may be empty; non-array collections are not counted as skipped entries (see `parseImport` in `assets/js/impact.js`). The Content Security Policy blocks inline and third-party scripts as a second line of defence. |
 | Secrets in the repository | No secrets are needed or expected. The full git history hasn't been scanned for this checklist; turning on secret scanning (below) is the way to check it. |
 | Timeouts, retries, graceful shutdown | N/A: there's no server process or outgoing API call. The service worker serves cached files when the network is unavailable. |
 | Load, availability, environments | Static files served by GitHub Pages, so load and availability depend on GitHub Pages; Heal has no service-level agreement of its own. There's no separate staging or production stage: `main` is the live site, and pull requests are checked by CI and their screenshots before merging. |
