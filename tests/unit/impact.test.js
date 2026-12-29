@@ -438,6 +438,38 @@ describe('sleep and settings in exports', () => {
     assert.deepEqual(merged.programmes, [{ id: 'kindness-7', startedOn: '2026-03-05' }, { id: 'gratitude-14', startedOn: '2026-03-01' }]);
   });
 
+  it('keeps an explicitly left programme out across later backup combines', () => {
+    const mine = normalizeData({
+      settings: { ...settings({ programmes: [{ id: 'kindness-7', startedOn: '2026-03-05' }] }), programmeExplicit: ['kindness-7'] },
+    });
+    const left = normalizeData({
+      settings: { ...mine.settings, programmes: [], programmeExplicit: ['kindness-7'] },
+    });
+    const theirs = normalizeData({
+      settings: settings({ programmes: [{ id: 'kindness-7', startedOn: '2026-01-01' }, { id: 'gratitude-14', startedOn: '2026-03-01' }] }),
+    });
+
+    const firstCombine = mergeData(left, theirs).data;
+    assert.deepEqual(firstCombine.settings.programmes, [{ id: 'gratitude-14', startedOn: '2026-03-01' }]);
+    assert.deepEqual(firstCombine.settings.programmeExplicit, ['gratitude-14', 'kindness-7']);
+
+    const laterImport = mergeData(firstCombine, theirs).data.settings;
+    assert.deepEqual(laterImport.programmes, [{ id: 'gratitude-14', startedOn: '2026-03-01' }]);
+  });
+
+  it('carries an explicit leave choice from a backup into later combines', () => {
+    const mine = normalizeData(emptyData());
+    const theirs = normalizeData({ settings: { ...settings({}), programmeExplicit: ['kindness-7'] } });
+    const firstCombine = mergeData(mine, theirs).data;
+    assert.deepEqual(firstCombine.settings.programmes, []);
+    assert.deepEqual(firstCombine.settings.programmeExplicit, ['kindness-7']);
+
+    const laterImport = mergeData(firstCombine, normalizeData({
+      settings: settings({ programmes: [{ id: 'kindness-7', startedOn: '2026-01-01' }] }),
+    })).data.settings;
+    assert.deepEqual(laterImport.programmes, []);
+  });
+
   it('preserves explicit default display choices while filling unchosen values', () => {
     const mine = normalizeData(setDisplay(emptyData(), 'textSize', 'normal'));
     const theirs = normalizeData({ settings: { display: { textSize: 'large' } } });

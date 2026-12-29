@@ -87,6 +87,7 @@ export function monthView(data, month) {
     totals: {
       checkins: moods.length,
       averageMood: moods.length ? Math.round((moods.reduce((a, b) => a + b, 0) / moods.length) * 10) / 10 : null,
+      sleep: list.filter((day) => day.sleep).length,
       gratitude: sum('gratitude'),
       kindness: sum('kindness'),
       pledgesKept: sum('pledgesKept'),

@@ -174,5 +174,9 @@ setupInstall();
 const page = startPage(render);
 
 for (const select of displaySelects) {
-  select.addEventListener('change', () => page.update((data) => setDisplay(data, select.dataset.display, select.value)));
+  select.addEventListener('change', () => {
+    const { display } = select.dataset;
+    const value = select.value;
+    page.update((data) => setDisplay(data, display, value));
+  });
 }

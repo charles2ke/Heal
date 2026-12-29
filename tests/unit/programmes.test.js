@@ -23,6 +23,7 @@ describe('programmes', () => {
     const left = leaveProgramme(data, programme.id);
     assert.equal(programmeProgress(left, programme, '2026-03-08'), null);
     assert.equal(left.kindness.length, 8);
+    assert.deepEqual(left.settings.programmeExplicit, [programme.id]);
   });
 
   it('share only the count, and only for kindness', () => {

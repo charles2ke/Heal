@@ -316,6 +316,7 @@ function dayOverview(day) {
 function monthOverview({ totals }, month, today) {
   const parts = [
     totals.checkins && `checked in on ${plural(totals.checkins, 'day', 'days')} (average mood ${totals.averageMood} / 5)`,
+    totals.sleep && `noted sleep on ${plural(totals.sleep, 'night', 'nights')}`,
     totals.gratitude && `noted ${plural(totals.gratitude, 'good thing', 'good things')}`,
     totals.kindness && `shared ${plural(totals.kindness, 'act of kindness', 'acts of kindness')}`,
     totals.pledgesKept && `kept ${plural(totals.pledgesKept, 'pledge', 'pledges')}`,

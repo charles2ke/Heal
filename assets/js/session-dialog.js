@@ -30,6 +30,7 @@ export function createSessionPlayer() {
   let resumedAt = 0;
   let shownIndex = -1;
   let wakeLock = null;
+  let notice = '';
 
   const elapsedNow = () => elapsed + (timer ? performance.now() - resumedAt : 0);
 
@@ -80,6 +81,7 @@ export function createSessionPlayer() {
   }
 
   function finish() {
+    const wasRunning = Boolean(timer);
     stopClock();
     session = null;
     const words = onFinish?.() ?? FINISHED;
@@ -89,7 +91,7 @@ export function createSessionPlayer() {
     nextButton.hidden = true;
     closeButton.textContent = 'Done';
     closeButton.focus();
-    speak(words);
+    if (wasRunning) speak(words);
   }
 
   function tick() {
@@ -101,8 +103,8 @@ export function createSessionPlayer() {
     if (now.index === shownIndex) return;
     shownIndex = now.index;
     text.textContent = now.step.text;
-    progress.textContent = `Step ${now.index + 1} of ${session.steps.length}`;
-    speak(now.step.text);
+    progress.textContent = `Step ${now.index + 1} of ${session.steps.length}${notice ? `. ${notice}` : ''}`;
+    if (timer) speak(now.step.text);
   }
 
   function resume() {
@@ -116,14 +118,18 @@ export function createSessionPlayer() {
     tick();
   }
 
-  function start(chosen, whenFinished = null) {
+  function start(chosen, whenFinished = null, startNotice = '') {
     if (dialog.open) return;
     session = chosen;
     onFinish = whenFinished;
+    notice = startNotice;
     elapsed = 0;
     shownIndex = -1;
     title.textContent = chosen.title;
     text.textContent = '';
+    progress.textContent = notice;
+    if (notice) dialog.setAttribute('aria-describedby', 'session-progress');
+    else dialog.removeAttribute('aria-describedby');
     pauseButton.hidden = false;
     nextButton.hidden = false;
     closeButton.textContent = 'Stop';
@@ -148,8 +154,9 @@ export function createSessionPlayer() {
   });
 
   speech.addEventListener('change', () => {
-    if (speech.checked) speak(text.textContent);
-    else hush();
+    if (speech.checked) {
+      if (timer || (!session && dialog.open)) speak(text.textContent);
+    } else hush();
   });
 
   closeButton.addEventListener('click', () => dialog.close());

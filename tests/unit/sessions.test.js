@@ -37,7 +37,10 @@ describe('guided sessions', () => {
       checked: id === 'session-speech',
       listeners: {},
       addEventListener(type, listener) { this.listeners[type] = listener; },
+      setAttribute() {},
+      removeAttribute() {},
       click() { this.listeners.click?.(); },
+      change() { this.listeners.change?.(); },
       focus() {},
       showModal() { this.open = true; },
       close() {
@@ -97,6 +100,53 @@ describe('guided sessions', () => {
       clock = 8_000;
       tick();
       assert.equal(elements['session-text'].textContent, sessionFor('calm').steps[1].text);
+      elements['session-close'].click();
+
+      clock = 0;
+      player.start(sessionFor('calm'));
+      clock = 7_900;
+      elements['session-pause'].click();
+      const spokenBeforeNarrationToggle = spoken.length;
+      elements['session-speech'].checked = true;
+      elements['session-speech'].change();
+      assert.equal(spoken.length, spokenBeforeNarrationToggle);
+      elements['session-next'].click();
+      assert.equal(elements['session-text'].textContent, sessionFor('calm').steps[1].text);
+      assert.equal(spoken.length, spokenBeforeNarrationToggle);
+      elements['session-pause'].click();
+      assert.equal(spoken.length, spokenBeforeNarrationToggle + 1);
+      assert.equal(spoken.at(-1), sessionFor('calm').steps[1].text);
+      elements['session-pause'].click();
+      const spokenBeforeNext = spoken.length;
+      elements['session-next'].click();
+      assert.equal(elements['session-text'].textContent, sessionFor('calm').steps[2].text);
+      assert.equal(spoken.length, spokenBeforeNext);
+      elements['session-pause'].click();
+      assert.equal(spoken.length, spokenBeforeNext + 1);
+      assert.equal(spoken.at(-1), sessionFor('calm').steps[2].text);
+      elements['session-close'].click();
+
+      const shortSession = { title: 'Short', steps: [{ text: 'First', seconds: 4 }] };
+      const finished = 'Finished session.';
+      player.start(shortSession, () => finished);
+      const spokenBeforeRunningFinish = spoken.length;
+      elements['session-next'].click();
+      assert.equal(spoken.length, spokenBeforeRunningFinish + 1);
+      assert.equal(spoken.at(-1), finished);
+      elements['session-close'].click();
+
+      player.start(shortSession, () => finished);
+      elements['session-pause'].click();
+      const spokenBeforePausedFinish = spoken.length;
+      elements['session-next'].click();
+      assert.equal(elements['session-text'].textContent, finished);
+      assert.equal(spoken.length, spokenBeforePausedFinish);
+      elements['session-speech'].checked = false;
+      elements['session-speech'].change();
+      elements['session-speech'].checked = true;
+      elements['session-speech'].change();
+      assert.equal(spoken.length, spokenBeforePausedFinish + 1);
+      assert.equal(spoken.at(-1), finished);
       elements['session-close'].click();
     } finally {
       for (const [name, descriptor] of previous) {

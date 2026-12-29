@@ -324,6 +324,38 @@ test('text size, movement and contrast apply on every page', async ({ page }) =>
   await expect(html).toHaveAttribute('data-contrast', 'more');
 });
 
+for (const [label, selected, key, value] of [
+  ['Text size', 'Larger', 'textSize', 'larger'],
+  ['Movement', 'Less movement', 'motion', 'reduce'],
+  ['Contrast', 'More contrast', 'contrast', 'more'],
+]) {
+  test(`queued ${label} choice survives a storage refresh`, async ({ page, context }) => {
+    await seed(page, {});
+    await page.goto('/index.html');
+    const other = await context.newPage();
+    await other.goto('/index.html');
+    await page.evaluate(async (key) => {
+      let acquired;
+      const ready = new Promise((resolve) => { acquired = resolve; });
+      window.releaseDisplayLock = null;
+      navigator.locks.request(`heal:${key}`, async () => {
+        await new Promise((resolve) => { window.releaseDisplayLock = resolve; acquired(); });
+      });
+      await ready;
+    }, STORAGE_KEY);
+    await page.getByLabel(label).selectOption(selected);
+    await other.evaluate((key) => {
+      const data = JSON.parse(localStorage.getItem(key));
+      data.settings = { country: 'IE' };
+      localStorage.setItem(key, JSON.stringify(data));
+    }, STORAGE_KEY);
+    await expect(page.getByLabel(label)).not.toHaveValue(value);
+    await page.evaluate(() => window.releaseDisplayLock());
+    await expect.poll(async () => (await savedData(page))?.settings.display[key]).toBe(value);
+    await other.close();
+  });
+}
+
 test.describe('fits a small screen with the largest text', () => {
   test.use({ viewport: { width: 320, height: 640 } });
 

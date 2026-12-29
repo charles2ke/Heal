@@ -174,14 +174,20 @@ function mergeSettings(mine, theirs) {
     displayExplicit[name] = useMine ? mineExplicit : theirExplicit;
   }
   const useMyCountry = mine.countryExplicit || !theirs.countryExplicit;
+  const mineProgrammeChoices = new Set(mine.programmeExplicit ?? mine.programmes.map(({ id }) => id));
+  const theirProgrammeChoices = new Set(theirs.programmeExplicit ?? theirs.programmes.map(({ id }) => id));
+  const incomingProgrammes = theirs.programmes.filter((programme) =>
+    !mineProgrammeChoices.has(programme.id) && theirProgrammeChoices.has(programme.id));
   return {
     ...mine,
     country: useMyCountry ? mine.country : theirs.country,
     countryExplicit: useMyCountry ? mine.countryExplicit : theirs.countryExplicit,
     display,
     displayExplicit,
-    // Normalising keeps the first of each, which is this browser's.
-    programmes: [...mine.programmes, ...theirs.programmes],
+    // This browser's started or explicitly left choices win; the file fills only
+    // programme choices that have never been made here.
+    programmes: [...mine.programmes, ...incomingProgrammes],
+    programmeExplicit: [...new Set([...mineProgrammeChoices, ...theirProgrammeChoices])],
   };
 }
 

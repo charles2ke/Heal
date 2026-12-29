@@ -36,6 +36,7 @@ export function defaultSettings() {
     countryExplicit: false,
     reminder: { enabled: false, time: '19:00', shownOn: null },
     programmes: [],
+    programmeExplicit: [],
     display: { textSize: 'normal', motion: 'system', contrast: 'system' },
     displayExplicit: { textSize: false, motion: false, contrast: false },
     suggestionHiddenOn: null,
@@ -199,6 +200,11 @@ function normalizeSettings(raw) {
     programmes.set(item.id, { id: item.id, startedOn: item.startedOn });
     if (programmes.size === LIMITS.programmes) break;
   }
+  const programmeExplicit = new Set(programmes.keys());
+  for (const id of asArray(source.programmeExplicit)) {
+    if (programmeExplicit.size === LIMITS.programmes) break;
+    if (isSlug(id)) programmeExplicit.add(id);
+  }
   const choice = (name) => (DISPLAY_CHOICES[name].includes(display[name]) ? display[name] : defaults.display[name]);
   const explicitChoice = (name) => displayExplicit[name] === true || choice(name) !== defaults.display[name];
   return {
@@ -210,6 +216,7 @@ function normalizeSettings(raw) {
       shownOn: isDateKey(reminder.shownOn) ? reminder.shownOn : null,
     },
     programmes: [...programmes.values()],
+    programmeExplicit: [...programmeExplicit],
     display: { textSize: choice('textSize'), motion: choice('motion'), contrast: choice('contrast') },
     displayExplicit: {
       textSize: explicitChoice('textSize'),

@@ -556,12 +556,36 @@ if (!player.supported) {
 
 document.getElementById('wind-down-start').addEventListener('click', () => {
   const sound = soundFor(windDownSound.value);
-  if (sound) player.prepare();
+  let soundUnavailable = false;
+  let notice = '';
+  if (sound) {
+    const previousContext = player.context;
+    try {
+      player.prepare();
+    } catch {
+      soundUnavailable = true;
+      notice = "Sorry, this browser couldn't prepare the sound. Your wind-down session will continue without it.";
+      if (!previousContext && player.context) {
+        const context = player.context;
+        player.context = null;
+        player.master = null;
+        try {
+          context.close?.()?.catch(() => {});
+        } catch {
+          // The session can continue even if the audio context cannot be closed.
+        }
+      }
+      announce(soundStatus, notice);
+    }
+  }
   sessions.start(sessionFor('wind-down'), () => {
     if (!sound) return 'Sleep well.';
+    if (soundUnavailable) return "Sleep well. Sorry, this browser couldn't play that sound.";
     soundTimer.value = windDownTimer.value;
     if (player.playing?.id === sound.id) setSoundTimer();
     else toggleSound(sound.id);
-    return player.playing ? `Sleep well. Playing ${sound.label}.${timerText(Number(windDownTimer.value))}` : 'Sleep well.';
-  });
+    return player.playing
+      ? `Sleep well. Playing ${sound.label}.${timerText(Number(windDownTimer.value))}`
+      : "Sleep well. Sorry, this browser couldn't play that sound.";
+  }, notice);
 });

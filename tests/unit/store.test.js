@@ -377,6 +377,7 @@ describe('sleep and settings', () => {
       display: { ...defaults.display, motion: 'reduce' },
       displayExplicit: { ...defaults.displayExplicit, motion: true },
       programmes: [{ id: 'kindness-7', startedOn: '2026-03-01' }],
+      programmeExplicit: ['kindness-7'],
     });
   });
 
@@ -386,5 +387,19 @@ describe('sleep and settings', () => {
     assert.equal(cleared.countryExplicit, true);
     assert.equal(normalizeData({ settings: { country: null } }).settings.countryExplicit, false);
     assert.equal(normalizeData({ settings: { country: 'IE' } }).settings.countryExplicit, true);
+  });
+
+  it('keeps bounded programme choices and infers active legacy choices', () => {
+    const active = { id: 'kindness-7', startedOn: '2026-03-01' };
+    const { settings } = normalizeData({
+      settings: {
+        programmes: [active],
+        programmeExplicit: ['gratitude-14', 'gratitude-14', null, 'not a slug', ...Array.from({ length: LIMITS.programmes }, (_, index) => `left-${index}`)],
+      },
+    });
+    assert.deepEqual(settings.programmes, [active]);
+    assert.equal(settings.programmeExplicit.length, LIMITS.programmes);
+    assert.deepEqual(settings.programmeExplicit.slice(0, 3), ['kindness-7', 'gratitude-14', 'left-0']);
+    assert.deepEqual(normalizeData({ settings: { programmes: [active] } }).settings.programmeExplicit, ['kindness-7']);
   });
 });

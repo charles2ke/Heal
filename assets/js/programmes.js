@@ -39,12 +39,21 @@ function withProgrammes(data, programmes) {
 }
 
 export function leaveProgramme(data, id) {
-  return withProgrammes(data, data.settings.programmes.filter((item) => item.id !== id));
+  const programmeExplicit = [...new Set([...(data.settings.programmeExplicit ?? []), id])];
+  return {
+    ...data,
+    settings: {
+      ...data.settings,
+      programmes: data.settings.programmes.filter((item) => item.id !== id),
+      programmeExplicit,
+    },
+  };
 }
 
 // Starting one again begins from today.
 export function startProgramme(data, id, today) {
-  return withProgrammes(data, [...leaveProgramme(data, id).settings.programmes, { id, startedOn: today }]);
+  const left = leaveProgramme(data, id);
+  return withProgrammes(left, [...left.settings.programmes, { id, startedOn: today }]);
 }
 
 // Only kindness is shared, and only the count: never what you wrote or felt.

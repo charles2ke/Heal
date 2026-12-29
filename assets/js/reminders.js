@@ -107,24 +107,41 @@ export async function showReminder() {
 // tab can't change the reminder or deliver it at the same time.
 export function createReminderCheck(store, show = showReminder, permission = notificationState) {
   let previous = new Date();
-  return async (now = new Date()) => {
-    const since = previous;
+  let retrySince = null;
+  let queue = Promise.resolve();
+
+  const check = async (now) => {
+    const since = retrySince ?? previous;
     previous = now;
+    retrySince = null;
     if (!store.locks?.request) return false;
     if (permission() !== 'granted' || !reminderDue(store.read(), since, now)) return false;
     const today = toDateKey(now);
     let delivered = false;
+    let deliveryFailed = false;
     try {
       const saved = await store.update(async (data) => {
         if (permission() !== 'granted' || !reminderDue(data, since, now)) return data;
-        await show();
+        try {
+          await show();
+        } catch (error) {
+          deliveryFailed = true;
+          throw error;
+        }
         delivered = true;
         return setReminder(data, { shownOn: today });
       });
       return Boolean(saved && delivered);
     } catch {
-      // The browser refused; leave the reminder eligible for a later attempt.
+      if (deliveryFailed) retrySince = since;
       return false;
     }
+  };
+
+  // Keep failed attempts and overlapping timer checks in invocation order.
+  return (now = new Date()) => {
+    const result = queue.then(() => check(now));
+    queue = result.catch(() => {});
+    return result;
   };
 }

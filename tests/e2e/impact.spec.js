@@ -216,6 +216,18 @@ test('exports a spreadsheet copy', async ({ page }) => {
 });
 
 test.describe('look back', () => {
+  test('summarizes months containing only sleep', async ({ page }) => {
+    await seed(page, { sleep: [
+      { date: TODAY, quality: 4, hours: 8 },
+      { date: daysAgo(1), quality: null, hours: 7 },
+      { date: '2026-02-20', quality: 3, hours: null },
+    ] });
+    await page.goto('/impact.html');
+    await expect(page.locator('#month-summary')).toHaveText('In March 2026 you noted sleep on 2 nights.');
+    await page.getByRole('button', { name: 'Previous month' }).click();
+    await expect(page.locator('#month-summary')).toHaveText('In February 2026 you noted sleep on 1 night.');
+  });
+
   test('shows everything from a chosen day', async ({ page }) => {
     await seed(page, demoData());
     await page.goto('/impact.html');

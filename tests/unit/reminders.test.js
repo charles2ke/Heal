@@ -121,6 +121,88 @@ describe('checking for a reminder', () => {
     assert.equal(store.data.settings.reminder.shownOn, null);
   });
 
+  it('retries a failed delivery on the next check and shows it only once', async () => {
+    const { store } = setup(reminding());
+    let attempts = 0;
+    const check = createReminderCheck(store, async () => {
+      attempts += 1;
+      if (attempts === 1) throw new Error('notification refused');
+    }, () => 'granted');
+    await check(at('18:59'));
+    assert.equal(await check(at('19:00')), false);
+    assert.equal(store.data.settings.reminder.shownOn, null);
+    assert.equal(await check(at('19:01')), true);
+    assert.equal(await check(at('19:02')), false);
+    assert.equal(attempts, 2);
+    assert.equal(store.data.settings.reminder.shownOn, TODAY);
+  });
+
+  it('rechecks current eligibility and time before retrying a failed delivery', async () => {
+    for (const change of [
+      (data) => setReminder(data, { enabled: false }),
+      (data) => setReminder(data, { time: '18:30' }),
+      checkedIn,
+    ]) {
+      const { store } = setup(reminding());
+      let attempts = 0;
+      const check = createReminderCheck(store, async () => {
+        attempts += 1;
+        throw new Error('notification refused');
+      }, () => 'granted');
+      await check(at('18:59'));
+      assert.equal(await check(at('19:00')), false);
+      const { update } = store;
+      store.update = (callback) => update((data) => callback(change(data)));
+      assert.equal(await check(at('19:01')), false);
+      assert.equal(attempts, 1);
+      assert.equal(store.data.settings.reminder.shownOn, null);
+    }
+  });
+
+  it('waits for a newly chosen later time after a failed delivery', async () => {
+    const { store } = setup(reminding());
+    let attempts = 0;
+    const check = createReminderCheck(store, async () => {
+      attempts += 1;
+      if (attempts === 1) throw new Error('notification refused');
+    }, () => 'granted');
+    await check(at('18:59'));
+    assert.equal(await check(at('19:00')), false);
+    await store.update((data) => setReminder(data, { time: '20:00' }));
+    assert.equal(await check(at('19:01')), false);
+    assert.equal(await check(at('20:00')), true);
+    assert.equal(attempts, 2);
+  });
+
+  it('serializes overlapping checks so a failed delivery can be retried once', async () => {
+    const storage = new MemoryStorage();
+    const locks = new SerialLocks();
+    const store = new Store(storage, STORAGE_KEY, locks);
+    assert.equal(await store.update(() => reminding()), true);
+    let startDelivery;
+    const deliveryStarted = new Promise((resolve) => { startDelivery = resolve; });
+    let releaseDelivery;
+    const deliveryGate = new Promise((resolve) => { releaseDelivery = resolve; });
+    let attempts = 0;
+    const check = createReminderCheck(store, async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        startDelivery();
+        await deliveryGate;
+        throw new Error('notification refused');
+      }
+    }, () => 'granted');
+    await check(at('18:59'));
+    const first = check(at('19:00'));
+    await deliveryStarted;
+    const second = check(at('19:01'));
+    const third = check(at('19:02'));
+    releaseDelivery();
+    assert.deepEqual(await Promise.all([first, second, third]), [false, true, false]);
+    assert.equal(attempts, 2);
+    assert.equal(store.read().settings.reminder.shownOn, TODAY);
+  });
+
   it('does not deliver when cross-tab locks are unavailable', async () => {
     const storage = new MemoryStorage();
     storage.setItem(STORAGE_KEY, JSON.stringify(reminding()));
