@@ -13,21 +13,26 @@ Thanks for helping. Heal is a small, static, browser-only web app, so contributi
 ## Making a change
 
 1. Fork the repository and create a branch from `main`.
-2. Run it locally with `npm start` (needs Python 3), then open http://127.0.0.1:4173.
-3. If you add, remove or change a page or anything under `assets/`, run `npm run sw:version`. If you change `assets/icon.svg`, run `npm run icons` first.
-4. If you change how a page looks, run `npm run readme:screenshots` to refresh `docs/images/`.
-5. Run the tests:
+2. Install Node.js 22.18 or later in the 22.x series, or Node.js 24 or later, then install the dependencies and browser:
 
    ```sh
    npm ci
    npx playwright install chromium   # first time only
+   ```
+
+3. Run it locally with `npm start` (needs Python 3), then open http://127.0.0.1:4173.
+4. If you add, remove or change a page, `manifest.webmanifest` or anything under `assets/`, run `npm run sw:version`. If you change `assets/icon.svg`, run `npm run icons` first.
+5. If you change how a page looks, run `npm run readme:screenshots` to refresh `docs/images/`.
+6. Run the tests:
+
+   ```sh
    npm run lint
    npm test
    npm run test:e2e
    ```
 
-6. Add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) for anything people will notice.
-7. Open a pull request that explains what changed and why. CI lints, runs `npm audit --audit-level=high` and both test suites, and links the screenshots.
+7. Add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) for anything people will notice.
+8. Open a pull request that explains what changed and why. CI lints, runs `npm audit --audit-level=high` and both test suites, and links the screenshots.
 
 ## Licence
 

@@ -2,8 +2,9 @@
 // offline, and sets VERSION to a hash of their contents, so that browsers fetch
 // a fresh copy whenever any of them changes.
 //
-// Run it with `npm run sw:version` after adding, removing or changing a page or
-// anything under assets/. The unit tests fail if sw.js is out of date.
+// Run it with `npm run sw:version` after adding, removing or changing a page,
+// manifest.webmanifest or anything under assets/. The unit tests fail if sw.js
+// is out of date.
 
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';

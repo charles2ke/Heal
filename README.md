@@ -106,6 +106,8 @@ npm start   # needs Python 3; serves http://127.0.0.1:4173
 
 ## Test it
 
+Development tools require Node.js 22.18 or later in the 22.x series, or Node.js 24 or later.
+
 ```sh
 npm ci
 npx playwright install chromium   # first time only
@@ -118,7 +120,7 @@ The Playwright run starts its own server and saves full-page screenshots of ever
 
 ## Change it
 
-After adding, removing or changing a page or anything under `assets/`, update the service worker's list of files and its version, so browsers fetch the new copy:
+After adding, removing or changing a page, `manifest.webmanifest` or anything under `assets/`, update the service worker's list of files and its version, so browsers fetch the new copy:
 
 ```sh
 npm run sw:version
@@ -153,7 +155,7 @@ GitHub Pages publishes Heal from the `main` branch, at [charles2ke.github.io/hea
 | Monitoring, logging, alerting, backups | N/A: there's no server and Heal collects no telemetry. Users back up their own data with **Export**. |
 | Database, migrations, secrets rotation | N/A: no backend, database or secrets. |
 | Authentication, rate limiting | N/A: no accounts or APIs. |
-| Input validation | User input is stored only in the browser and shown with text, not HTML. Imported files must be valid JSON in Heal's export format; other files are rejected without changing existing data, and invalid entries are dropped (see `parseImport` in `assets/js/impact.js`). The Content Security Policy blocks inline and third-party scripts as a second line of defence. |
+| Input validation | User input is stored only in the browser and shown with text, not HTML. Imports must be valid JSON with a Heal app identifier, supported version and data object; invalid envelopes are rejected without changing existing data. Collections that are missing or not arrays are treated as empty, and invalid entries in arrays are dropped. Replace overwrites existing data with the normalized import, which may be empty; non-array collections are not counted as skipped entries (see `parseImport` in `assets/js/impact.js`). The Content Security Policy blocks inline and third-party scripts as a second line of defence. |
 | Secrets in the repository | No secrets are needed or expected. The full git history hasn't been scanned for this checklist; turning on secret scanning (below) is the way to check it. |
 | Timeouts, retries, graceful shutdown | N/A: there's no server process or outgoing API call. The service worker serves cached files when the network is unavailable. |
 | Load, availability, environments | Static files served by GitHub Pages, so load and availability depend on GitHub Pages; Heal has no service-level agreement of its own. There's no separate staging or production stage: `main` is the live site, and pull requests are checked by CI and their screenshots before merging. |
@@ -164,7 +166,7 @@ Releases are optional snapshots: the site always serves `main`. To cut one, usin
 
 1. On a branch, set the version with `npm version <version> --no-git-tag-version` (for the first release, `package.json` already says `0.1.0`).
 2. In `CHANGELOG.md`, rename **Unreleased** to `[<version>] - YYYY-MM-DD` and add a new empty **Unreleased** section above it.
-3. Run `npm run sw:version` if any page or asset changed, open a pull request and merge it once CI passes.
+3. Run `npm run sw:version` if any page, `manifest.webmanifest` or asset changed, open a pull request and merge it once CI passes.
 4. Tag the merge commit on `main` and publish a GitHub release with the changelog entry:
 
    ```sh
