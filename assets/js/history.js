@@ -7,6 +7,7 @@ export function dayDetails(data, date) {
   return {
     date,
     checkin: data.checkins.find((checkin) => checkin.date === date) ?? null,
+    sleep: data.sleep.find((night) => night.date === date) ?? null,
     gratitude: data.gratitude.filter((entry) => entry.date === date),
     kindness: data.kindness.filter((act) => act.date === date),
     pledgesMade: data.pledges.filter((pledge) => pledge.createdAt === date),
@@ -17,6 +18,7 @@ export function dayDetails(data, date) {
 export function isEmptyDay(details) {
   return (
     !details.checkin &&
+    !details.sleep &&
     details.gratitude.length === 0 &&
     details.kindness.length === 0 &&
     details.pledgesMade.length === 0 &&
@@ -30,6 +32,7 @@ export function firstEntryDate(data) {
   let first = null;
   const dates = [
     ...data.checkins.map((checkin) => checkin.date),
+    ...data.sleep.map((night) => night.date),
     ...data.gratitude.map((entry) => entry.date),
     ...data.kindness.map((act) => act.date),
     ...data.pledges.map((pledge) => pledge.createdAt),
@@ -48,11 +51,15 @@ export function monthRange(data, today) {
 // One month for the calendar: each day's mood and counts, and the totals.
 export function monthView(data, month) {
   const days = new Map(
-    monthDays(month).map((date) => [date, { date, mood: null, gratitude: 0, kindness: 0, pledgesKept: 0, pledgesMade: 0 }]),
+    monthDays(month).map((date) => [date, { date, mood: null, sleep: false, gratitude: 0, kindness: 0, pledgesKept: 0, pledgesMade: 0 }]),
   );
   for (const checkin of data.checkins) {
     const day = days.get(checkin.date);
     if (day) day.mood = checkin.mood;
+  }
+  for (const night of data.sleep) {
+    const day = days.get(night.date);
+    if (day) day.sleep = true;
   }
   for (const entry of data.gratitude) {
     const day = days.get(entry.date);

@@ -288,6 +288,15 @@ describe('Store', () => {
     assert.equal(new Store(storage, STORAGE_KEY, locks).data.kindness.length, 1);
   });
 
+  it('loads data from before sleep and settings were added', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, checkins: [{ date: '2026-03-10', mood: 3, note: '' }], gratitude: [], kindness: [], pledges: [] }));
+    const { data } = new Store(storage, STORAGE_KEY, locks);
+    assert.equal(data.checkins.length, 1);
+    assert.deepEqual(data.sleep, []);
+    assert.deepEqual(data.settings, emptyData().settings);
+  });
+
   it('clears everything', async () => {
     const storage = new MemoryStorage();
     const store = new Store(storage, STORAGE_KEY, locks);
@@ -295,5 +304,38 @@ describe('Store', () => {
     assert.equal(await store.clear(), true);
     assert.equal(storage.getItem(STORAGE_KEY), null);
     assert.deepEqual(store.data, emptyData());
+  });
+});
+
+describe('sleep and settings', () => {
+  it('keeps one valid night a day, with either part', () => {
+    const { sleep } = normalizeData({
+      sleep: [
+        { date: '2026-03-10', quality: 9, hours: 7.5 },
+        { date: '2026-03-09', quality: 2, hours: 30 },
+        { date: '2026-03-08', quality: null, hours: 7.2 },
+        { date: 'yesterday', quality: 3, hours: 8 },
+        { date: '2026-03-09', quality: 3, hours: null },
+        null,
+      ],
+    });
+    assert.deepEqual(sleep, [
+      { date: '2026-03-09', quality: 3, hours: null },
+      { date: '2026-03-10', quality: null, hours: 7.5 },
+    ]);
+  });
+
+  it('replaces choices it does not recognise with the defaults', () => {
+    const { settings } = normalizeData({
+      settings: {
+        country: '<b>',
+        reminder: { enabled: 'yes', time: '25:00', shownOn: 1 },
+        display: { textSize: 'huge', motion: 'reduce', contrast: null },
+        programmes: [{ id: 'kindness-7', startedOn: '2026-03-01' }, { id: 'kindness-7', startedOn: '2026-03-02' }, { id: 'x', startedOn: 'soon' }],
+        extra: true,
+      },
+    });
+    const defaults = emptyData().settings;
+    assert.deepEqual(settings, { ...defaults, display: { ...defaults.display, motion: 'reduce' }, programmes: [{ id: 'kindness-7', startedOn: '2026-03-01' }] });
   });
 });

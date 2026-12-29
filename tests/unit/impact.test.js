@@ -8,6 +8,7 @@ import {
   exportFilename,
   exportPayload,
   hasAnyData,
+  hasAnythingSaved,
   mergeData,
   moodComparisons,
   moodTrend,
@@ -353,7 +354,7 @@ describe('combining data', () => {
 });
 
 describe('spreadsheet export', () => {
-  const HEADER = '\uFEFFDate,Type,Mood,Mood label,Text,Goal,Done on\r\n';
+  const HEADER = '\uFEFFDate,Type,Mood,Mood label,Text,Goal,Done on,Sleep quality,Hours slept\r\n';
 
   it('quotes cells that need it', () => {
     assert.equal(csvCell('tea'), 'tea');
@@ -374,9 +375,9 @@ describe('spreadsheet export', () => {
     assert.ok(csv.endsWith('\r\n'));
     const rows = csv.slice(HEADER.length).split('\r\n').slice(0, -1);
     assert.equal(rows.length, countEntries(sample));
-    assert.equal(rows[0], '2026-02-01,Good thing,,,snow,,');
-    assert.ok(rows.includes('2026-03-01,Pledge,,,trees,13: Climate Action,2026-03-05'));
-    assert.ok(rows.includes('2026-03-10,Check-in,5,Great,great day,,'));
+    assert.equal(rows[0], '2026-02-01,Good thing,,,snow,,,,');
+    assert.ok(rows.includes('2026-03-01,Pledge,,,trees,13: Climate Action,2026-03-05,,'));
+    assert.ok(rows.includes('2026-03-10,Check-in,5,Great,great day,,,,'));
     const dates = rows.map((row) => row.slice(0, 10));
     assert.deepEqual(dates, [...dates].sort());
   });
@@ -384,5 +385,51 @@ describe('spreadsheet export', () => {
   it('writes just the header when there is nothing saved', () => {
     assert.equal(toCsv(emptyData()), HEADER);
     assert.equal(csvFilename('2026-03-10'), 'heal-data-2026-03-10.csv');
+  });
+});
+
+describe('sleep and settings in exports', () => {
+  const night = (date, quality, hours) => ({ date, quality, hours });
+  const settings = (changes) => ({ ...emptyData().settings, ...changes });
+
+  it('round-trips both', () => {
+    const data = normalizeData({ sleep: [night('2026-03-10', 4, 7.5)], settings: { country: 'NZ', reminder: { enabled: true, time: '08:30' } } });
+    assert.deepEqual(parseImport(JSON.stringify(exportPayload(data))).data, data);
+  });
+
+  it("keeps this browser's nights, adding only new ones", () => {
+    const mine = normalizeData({ sleep: [night('2026-03-09', 4, 8), night('2026-03-10', 4, 8)] });
+    const theirs = normalizeData({ sleep: [night('2026-03-08', 2, null), night('2026-03-09', 4, 8), night('2026-03-10', 1, 3)] });
+    const { data, ...counts } = mergeData(mine, theirs);
+    assert.deepEqual(data.sleep, [night('2026-03-08', 2, null), night('2026-03-09', 4, 8), night('2026-03-10', 4, 8)]);
+    assert.deepEqual(counts, { added: 1, markedDone: 0, alreadyHere: 1, differentCheckins: 0, differentSleep: 1, overLimit: 0 });
+  });
+
+  it("keeps this browser's choices, fills the gaps, and never turns a reminder on", () => {
+    const mine = normalizeData({ settings: settings({ country: 'IE', programmes: [{ id: 'kindness-7', startedOn: '2026-03-05' }] }) });
+    const theirs = normalizeData({
+      settings: settings({
+        country: 'US',
+        reminder: { enabled: true, time: '08:00', shownOn: null },
+        display: { textSize: 'large', motion: 'system', contrast: 'more' },
+        programmes: [{ id: 'kindness-7', startedOn: '2026-01-01' }, { id: 'gratitude-14', startedOn: '2026-03-01' }],
+      }),
+    });
+    const merged = mergeData(mine, theirs).data.settings;
+    assert.equal(merged.country, 'IE');
+    assert.deepEqual(merged.reminder, mine.settings.reminder);
+    assert.deepEqual(merged.display, theirs.settings.display);
+    assert.deepEqual(merged.programmes, [{ id: 'kindness-7', startedOn: '2026-03-05' }, { id: 'gratitude-14', startedOn: '2026-03-01' }]);
+  });
+
+  it('counts choices as something to lose', () => {
+    assert.equal(hasAnythingSaved(emptyData()), false);
+    assert.equal(hasAnythingSaved(normalizeData({ settings: { country: 'IE' } })), true);
+  });
+
+  it('puts sleep in the spreadsheet', () => {
+    const csv = toCsv(normalizeData({ sleep: [night('2026-03-10', 4, 7.5), night('2026-03-09', null, 6)] }));
+    assert.ok(csv.includes('\r\n2026-03-10,Sleep,,,,,,Good,7.5\r\n'));
+    assert.ok(csv.includes('\r\n2026-03-09,Sleep,,,,,,,6\r\n'));
   });
 });

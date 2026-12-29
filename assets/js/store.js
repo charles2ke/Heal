@@ -5,7 +5,9 @@
 import { isDateKey } from './dates.js';
 
 export const STORAGE_KEY = 'heal:v1';
-export const SCHEMA_VERSION = 1;
+// Version 2 added sleep and settings. Version 1 data and files still load; an
+// older Heal refuses a version 2 file rather than quietly losing its sleep log.
+export const SCHEMA_VERSION = 2;
 
 export const LIMITS = Object.freeze({
   note: 280,
@@ -14,13 +16,35 @@ export const LIMITS = Object.freeze({
   pledges: 200,
   gratitudePerDay: 3,
   goals: 17,
+  sleepHours: 24,
+  programmes: 20,
 });
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const SLUG_PATTERN = /^[a-z0-9-]{1,64}$/;
+const COUNTRY_PATTERN = /^[A-Z]{2}$/;
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+// Choices rather than entries, kept in the same document so that exporting,
+// importing and deleting cover them too.
+export function defaultSettings() {
+  return {
+    country: null,
+    reminder: { enabled: false, time: '19:00', shownOn: null },
+    programmes: [],
+    display: { textSize: 'normal', motion: 'system', contrast: 'system' },
+    suggestionHiddenOn: null,
+  };
+}
+
+export const DISPLAY_CHOICES = Object.freeze({
+  textSize: ['normal', 'large', 'larger'],
+  motion: ['system', 'reduce'],
+  contrast: ['system', 'more'],
+});
 
 export function emptyData() {
-  return { version: SCHEMA_VERSION, checkins: [], gratitude: [], kindness: [], pledges: [] };
+  return { version: SCHEMA_VERSION, checkins: [], sleep: [], gratitude: [], kindness: [], pledges: [], settings: defaultSettings() };
 }
 
 export function makeId() {
@@ -40,6 +64,15 @@ export function cleanText(value, max) {
 
 export function isSlug(value) {
   return typeof value === 'string' && SLUG_PATTERN.test(value);
+}
+
+export function isTime(value) {
+  return typeof value === 'string' && TIME_PATTERN.test(value);
+}
+
+// Hours of sleep, in half hours.
+export function isSleepHours(value) {
+  return Number.isInteger(value * 2) && typeof value === 'number' && value >= 0 && value <= LIMITS.sleepHours;
 }
 
 function asArray(value) {
@@ -77,6 +110,19 @@ function normalizeCheckins(list) {
       mood: item.mood,
       note: cleanText(item.note, LIMITS.note),
     });
+  }
+  return [...latestByDate.values()].sort(byDate).slice(-LIMITS.entries);
+}
+
+// A night belongs to the day you woke up. Either part can be left out, but not both.
+function normalizeSleep(list) {
+  const latestByDate = new Map();
+  for (const item of asArray(list)) {
+    if (!isRecord(item) || !isDateKey(item.date)) continue;
+    const quality = isIntegerBetween(item.quality, 1, 5) ? item.quality : null;
+    const hours = isSleepHours(item.hours) ? item.hours : null;
+    if (quality === null && hours === null) continue;
+    latestByDate.set(item.date, { date: item.date, quality, hours });
   }
   return [...latestByDate.values()].sort(byDate).slice(-LIMITS.entries);
 }
@@ -131,19 +177,46 @@ function normalizePledges(list) {
   return result;
 }
 
+function normalizeSettings(raw) {
+  const source = isRecord(raw) ? raw : {};
+  const defaults = defaultSettings();
+  const reminder = isRecord(source.reminder) ? source.reminder : {};
+  const display = isRecord(source.display) ? source.display : {};
+  const programmes = new Map();
+  for (const item of asArray(source.programmes)) {
+    if (!isRecord(item) || !isSlug(item.id) || !isDateKey(item.startedOn) || programmes.has(item.id)) continue;
+    programmes.set(item.id, { id: item.id, startedOn: item.startedOn });
+    if (programmes.size === LIMITS.programmes) break;
+  }
+  const choice = (name) => (DISPLAY_CHOICES[name].includes(display[name]) ? display[name] : defaults.display[name]);
+  return {
+    country: typeof source.country === 'string' && COUNTRY_PATTERN.test(source.country) ? source.country : null,
+    reminder: {
+      enabled: reminder.enabled === true,
+      time: isTime(reminder.time) ? reminder.time : defaults.reminder.time,
+      shownOn: isDateKey(reminder.shownOn) ? reminder.shownOn : null,
+    },
+    programmes: [...programmes.values()],
+    display: { textSize: choice('textSize'), motion: choice('motion'), contrast: choice('contrast') },
+    suggestionHiddenOn: isDateKey(source.suggestionHiddenOn) ? source.suggestionHiddenOn : null,
+  };
+}
+
 export function normalizeData(raw) {
   const source = isRecord(raw) ? raw : {};
   return {
     version: SCHEMA_VERSION,
     checkins: normalizeCheckins(source.checkins),
+    sleep: normalizeSleep(source.sleep),
     gratitude: normalizeGratitude(source.gratitude),
     kindness: normalizeKindness(source.kindness),
     pledges: normalizePledges(source.pledges),
+    settings: normalizeSettings(source.settings),
   };
 }
 
 export function countEntries(data) {
-  return data.checkins.length + data.gratitude.length + data.kindness.length + data.pledges.length;
+  return data.checkins.length + data.sleep.length + data.gratitude.length + data.kindness.length + data.pledges.length;
 }
 
 // Returns localStorage if it can actually be written to. Some browsers expose

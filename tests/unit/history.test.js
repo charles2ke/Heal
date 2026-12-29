@@ -70,8 +70,8 @@ describe('a month', () => {
     const view = monthView(data, '2026-03');
     assert.equal(view.offset, 6);
     assert.equal(view.days.length, 31);
-    assert.deepEqual(view.days[7], { date: '2026-03-08', mood: 4, gratitude: 2, kindness: 1, pledgesKept: 1, pledgesMade: 1 });
-    assert.deepEqual(view.days[8], { date: '2026-03-09', mood: null, gratitude: 0, kindness: 0, pledgesKept: 0, pledgesMade: 0 });
+    assert.deepEqual(view.days[7], { date: '2026-03-08', mood: 4, sleep: false, gratitude: 2, kindness: 1, pledgesKept: 1, pledgesMade: 1 });
+    assert.deepEqual(view.days[8], { date: '2026-03-09', mood: null, sleep: false, gratitude: 0, kindness: 0, pledgesKept: 0, pledgesMade: 0 });
     assert.deepEqual(view.totals, {
       checkins: 2,
       averageMood: 4.5,

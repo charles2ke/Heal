@@ -1,5 +1,5 @@
-// Loaded as a classic script in <head> so a saved theme applies before the
-// first paint, without a flash of the other theme.
+// Loaded as a classic script in <head> so a saved theme, and the text size, motion
+// and contrast choices (see display.js), apply before the first paint.
 (function () {
   try {
     var theme = localStorage.getItem('heal:theme');
@@ -13,5 +13,15 @@
     }
   } catch (error) {
     // Storage is unavailable: follow the system theme.
+  }
+  try {
+    var saved = JSON.parse(localStorage.getItem('heal:v1'));
+    var display = (saved && saved.settings && saved.settings.display) || {};
+    var root = document.documentElement;
+    if (display.textSize === 'large' || display.textSize === 'larger') root.setAttribute('data-text-size', display.textSize);
+    if (display.motion === 'reduce') root.setAttribute('data-motion-choice', 'reduce');
+    if (display.contrast === 'more') root.setAttribute('data-contrast', 'more');
+  } catch (error) {
+    // Nothing usable is saved: keep the defaults.
   }
 })();

@@ -8,7 +8,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" data-scheme="light">
   <meta name="theme-color" content="#152226" media="(prefers-color-scheme: dark)" data-scheme="dark">
-  <meta name="description" content="See what your small steps add up to and how your mood changes over time, and export, import or delete your data.">
+  <meta name="description" content="See what your small steps add up to and how your mood and sleep change over time, search your journal, and export, import or delete your data.">
   <title>Your impact · Heal</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -66,15 +66,40 @@
 
     <section class="panel" id="mood-trends" aria-labelledby="mood-heading">
       <h2 id="mood-heading">Your mood over time</h2>
-      <p id="mood-summary"></p>
+      <div class="day-choice">
+        <label for="mood-range">Show</label>
+        <select id="mood-range">
+          <option value="30">Last 30 days, day by day</option>
+          <option value="90">Last 90 days, week by week</option>
+          <option value="365">Last 12 months, month by month</option>
+        </select>
+      </div>
+      <p id="mood-summary" role="status"></p>
       <div class="mood-chart" id="mood-chart">
         <ol class="mood-scale" id="mood-scale" aria-hidden="true"></ol>
         <ol class="mood-bars" id="mood-bars" aria-label="Your mood on each day you checked in"></ol>
         <p class="mood-dates" aria-hidden="true"><span id="mood-start"></span><span>Today</span></p>
       </div>
+      <p class="hint" id="mood-few" hidden>Striped bars have only one or two check-ins, which is too few for an average to mean much.</p>
+      <h3 id="months-heading">This month and last month</h3>
+      <div class="table-wrap" role="region" aria-labelledby="months-heading" tabindex="0">
+        <table class="week-table">
+          <caption class="visually-hidden">What you recorded this month so far, beside all of last month</caption>
+          <thead><tr><td></td><th scope="col" id="month-current"></th><th scope="col" id="month-previous"></th></tr></thead>
+          <tbody id="months-body"></tbody>
+        </table>
+      </div>
+      <p class="hint" id="months-hint">An average needs at least 3 entries.</p>
       <h3 id="mood-compare-heading">Your mood and what you do</h3>
       <ul class="detail-list" id="mood-compare"></ul>
       <p class="hint" id="mood-compare-hint"></p>
+    </section>
+
+    <section class="panel" id="sleep" aria-labelledby="sleep-heading">
+      <h2 id="sleep-heading">Your sleep and mood</h2>
+      <p id="sleep-summary"></p>
+      <ul class="detail-list" id="sleep-compare"></ul>
+      <p class="hint" id="sleep-hint"></p>
     </section>
 
     <section class="panel" id="look-back" aria-labelledby="look-back-heading">
@@ -98,11 +123,29 @@
           <p class="hint" id="calendar-hint">Use the arrow keys to move between days, and Page Up or Page Down to change month.</p>
         </div>
         <div class="day-details">
-          <h3 id="day-heading"></h3>
+          <h3 id="day-heading" tabindex="-1"></h3>
           <p class="muted" id="day-empty" hidden>Nothing recorded on this day.</p>
           <dl class="day-list" id="day-list"></dl>
         </div>
       </div>
+    </section>
+
+    <section class="panel" id="journal" aria-labelledby="journal-heading">
+      <h2 id="journal-heading">Search your journal</h2>
+      <p>Find anything you've written or logged. What you search for isn't saved.</p>
+      <div class="filters">
+        <div class="field wide">
+          <label for="journal-query">Search for</label>
+          <input type="search" id="journal-query" maxlength="100" autocomplete="off" placeholder="family, a walk…">
+        </div>
+        <div class="field">
+          <label for="journal-type">In</label>
+          <select id="journal-type"><option value="all">Everything</option></select>
+        </div>
+      </div>
+      <p class="status" role="status" id="journal-status"></p>
+      <ul class="entry-list" id="journal-list"></ul>
+      <p class="more-link"><button type="button" class="button secondary" id="journal-more" hidden>Show more</button></p>
     </section>
 
     <section class="panel" id="your-data" aria-labelledby="data-heading">
@@ -110,11 +153,14 @@
       <p>Everything Heal knows is stored in this browser, on this device only. If you clear your browser data or switch to another browser or device, you'll start afresh, so export a copy if you'd like to keep it.</p>
       <div class="button-row">
         <button type="button" class="button" id="export-data">Export my data</button>
+        <button type="button" class="button" id="export-encrypted">Export an encrypted backup</button>
         <button type="button" class="button secondary" id="export-csv">Export as a spreadsheet (CSV)</button>
         <button type="button" class="button secondary" id="import-data">Import data</button>
         <input type="file" id="import-file" accept="application/json,.json" hidden>
         <button type="button" class="button danger" id="delete-data">Delete all my data</button>
       </div>
+      <p class="warning"><strong>Export my data and the spreadsheet aren't encrypted.</strong> Anyone who opens those files can read your moods, sleep and notes. To keep a copy in the cloud or send it to yourself, use an encrypted backup.</p>
+      <p class="hint" id="encrypt-unsupported" hidden>Encrypted backups need a secure (https) connection, so they aren't available here.</p>
       <p class="hint">Using Heal on more than one device? Export your data on one and import it on the other: you can combine it with what's already there. A spreadsheet copy is for reading or charting, and can't be imported.</p>
       <p class="status" role="status" id="data-status"></p>
     </section>
@@ -123,12 +169,44 @@
   <dialog class="dialog" id="import-dialog" aria-labelledby="import-dialog-heading" aria-describedby="import-dialog-text">
     <h2 id="import-dialog-heading">Import this file?</h2>
     <p id="import-dialog-text"></p>
-    <p class="hint">Combining keeps everything here and adds what's new from the file, apart from check-ins for days that already have one. Replacing can't be undone, so export your data first if you might want it back.</p>
+    <p class="hint">Combining keeps everything here and adds what's new from the file, apart from check-ins and sleep for days that already have them. Your settings here are kept too. Replacing swaps your settings as well, and can't be undone, so export your data first if you might want it back.</p>
     <div class="button-row">
       <button type="button" class="button" id="import-merge" autofocus>Combine with my data</button>
       <button type="button" class="button danger" id="import-replace">Replace my data</button>
       <button type="button" class="button secondary" id="import-cancel">Cancel</button>
     </div>
+  </dialog>
+
+  <dialog class="dialog" id="encrypt-dialog" aria-labelledby="encrypt-heading" aria-describedby="encrypt-text">
+    <h2 id="encrypt-heading">Export an encrypted backup</h2>
+    <form id="encrypt-form" novalidate>
+      <p id="encrypt-text">Choose a passphrase of at least 12 characters. A few unrelated words work well. <strong>If you forget it, nobody can open the backup, including Heal.</strong></p>
+      <label for="encrypt-passphrase">Passphrase</label>
+      <input type="password" id="encrypt-passphrase" autocomplete="new-password" aria-describedby="encrypt-error" autofocus>
+      <label for="encrypt-confirm">Passphrase again</label>
+      <input type="password" id="encrypt-confirm" autocomplete="new-password" aria-describedby="encrypt-error">
+      <label class="check-label"><input type="checkbox" data-reveal> Show what I type</label>
+      <p class="status" role="alert" id="encrypt-error"></p>
+      <div class="button-row">
+        <button type="submit" class="button" id="encrypt-submit">Encrypt and download</button>
+        <button type="button" class="button secondary" id="encrypt-cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="decrypt-dialog" aria-labelledby="decrypt-heading" aria-describedby="decrypt-text">
+    <h2 id="decrypt-heading">Open an encrypted backup</h2>
+    <form id="decrypt-form" novalidate>
+      <p id="decrypt-text">This backup is encrypted. Enter the passphrase you chose when you made it.</p>
+      <label for="decrypt-passphrase">Passphrase</label>
+      <input type="password" id="decrypt-passphrase" autocomplete="current-password" aria-describedby="decrypt-error" autofocus>
+      <label class="check-label"><input type="checkbox" data-reveal> Show what I type</label>
+      <p class="status" role="alert" id="decrypt-error"></p>
+      <div class="button-row">
+        <button type="submit" class="button" id="decrypt-submit">Open backup</button>
+        <button type="button" class="button secondary" id="decrypt-cancel">Cancel</button>
+      </div>
+    </form>
   </dialog>
 
   <footer class="site-footer">
