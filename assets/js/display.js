@@ -12,5 +12,12 @@ export function applyDisplay(display, root = document.documentElement) {
 }
 
 export function setDisplay(data, name, value) {
-  return { ...data, settings: { ...data.settings, display: { ...data.settings.display, [name]: value } } };
+  return {
+    ...data,
+    settings: {
+      ...data.settings,
+      display: { ...data.settings.display, [name]: value },
+      displayExplicit: { ...data.settings.displayExplicit, [name]: true },
+    },
+  };
 }

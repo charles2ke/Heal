@@ -2,12 +2,41 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { calendarFile, createReminderCheck, reminderDue, setReminder } from '../../assets/js/reminders.js';
-import { emptyData } from '../../assets/js/store.js';
+import { emptyData, STORAGE_KEY, Store } from '../../assets/js/store.js';
 
 const at = (time, day = 10) => new Date(2026, 2, day, ...time.split(':').map(Number));
 const TODAY = '2026-03-10';
 const reminding = (changes = {}) => setReminder(emptyData(), { enabled: true, time: '19:00', ...changes });
 const checkedIn = (data) => ({ ...data, checkins: [{ date: TODAY, mood: 4, note: '' }] });
+
+class MemoryStorage {
+  constructor() {
+    this.items = new Map();
+  }
+  getItem(key) {
+    return this.items.get(key) ?? null;
+  }
+  setItem(key, value) {
+    this.items.set(key, String(value));
+  }
+}
+
+class SerialLocks {
+  constructor() {
+    this.queues = new Map();
+  }
+  request(name, work) {
+    const previous = this.queues.get(name) ?? Promise.resolve();
+    let release;
+    const current = new Promise((resolve) => { release = resolve; });
+    const queue = previous.then(() => current);
+    this.queues.set(name, queue);
+    return previous.then(work).finally(() => {
+      release();
+      if (this.queues.get(name) === queue) this.queues.delete(name);
+    });
+  }
+}
 
 describe('when a reminder is due', () => {
   it('is only as the chosen time passes', () => {
@@ -28,16 +57,30 @@ describe('when a reminder is due', () => {
 
 describe('checking for a reminder', () => {
   const setup = (data, permission = 'granted') => {
+    let locked = false;
     const store = {
       data,
       read: () => store.data,
-      update: async (change) => {
-        store.data = change(store.data);
-        return true;
+      locks: {
+        request: async (_name, work) => {
+          locked = true;
+          try {
+            return await work();
+          } finally {
+            locked = false;
+          }
+        },
       },
+      update: (change) => store.locks.request('test', async () => {
+        store.data = await change(store.data);
+        return true;
+      }),
     };
     const shown = [];
-    const check = createReminderCheck(store, async () => shown.push(1), () => permission);
+    const check = createReminderCheck(store, async () => {
+      assert.equal(locked, true, 'notification delivery stays within the cross-tab lock');
+      shown.push(1);
+    }, () => permission);
     // The first look only sets the starting time.
     return { store, shown, check, begin: () => check(at('18:00')) };
   };
@@ -63,12 +106,60 @@ describe('checking for a reminder', () => {
     const { store, shown, check, begin } = setup(reminding());
     await begin();
     const { update } = store;
-    store.update = (change) => {
-      store.data = checkedIn(store.data);
-      return update(change);
-    };
+    store.update = (change) => update((data) => change(checkedIn(data)));
     assert.equal(await check(at('19:00')), false);
     assert.equal(shown.length, 0);
+  });
+
+  it('rechecks the due time against the latest settings under the lock', async () => {
+    const { store, shown, check, begin } = setup(reminding());
+    await begin();
+    const { update } = store;
+    store.update = (change) => update((data) => change(setReminder(data, { time: '20:00' })));
+    assert.equal(await check(at('19:00')), false);
+    assert.equal(shown.length, 0);
+    assert.equal(store.data.settings.reminder.shownOn, null);
+  });
+
+  it('does not deliver when cross-tab locks are unavailable', async () => {
+    const storage = new MemoryStorage();
+    storage.setItem(STORAGE_KEY, JSON.stringify(reminding()));
+    const store = new Store(storage, STORAGE_KEY, null);
+    const shown = [];
+    const check = createReminderCheck(store, async () => shown.push(1), () => 'granted');
+    await check(at('18:00'));
+    assert.equal(await check(at('19:00')), false);
+    assert.equal(shown.length, 0);
+  });
+
+  it('serializes eligibility and delivery across real Store instances', async () => {
+    const storage = new MemoryStorage();
+    const locks = new SerialLocks();
+    const seed = new Store(storage, STORAGE_KEY, locks);
+    assert.equal(await seed.update(() => reminding()), true);
+    const firstStore = new Store(storage, STORAGE_KEY, locks);
+    const secondStore = new Store(storage, STORAGE_KEY, locks);
+    let startDelivery;
+    const deliveryStarted = new Promise((resolve) => { startDelivery = resolve; });
+    let releaseDelivery;
+    const deliveryGate = new Promise((resolve) => { releaseDelivery = resolve; });
+    let delivered = 0;
+    const firstCheck = createReminderCheck(firstStore, async () => {
+      delivered += 1;
+      startDelivery();
+      await deliveryGate;
+    }, () => 'granted');
+    const secondCheck = createReminderCheck(secondStore, async () => { delivered += 1; }, () => 'granted');
+    await firstCheck(at('18:00'));
+    await secondCheck(at('18:00'));
+
+    const first = firstCheck(at('19:00'));
+    await deliveryStarted;
+    const second = secondCheck(at('19:00'));
+    releaseDelivery();
+    assert.deepEqual(await Promise.all([first, second]), [true, false]);
+    assert.equal(delivered, 1);
+    assert.equal(new Store(storage, STORAGE_KEY, locks).data.settings.reminder.shownOn, TODAY);
   });
 });
 

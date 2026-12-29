@@ -3,6 +3,7 @@
 
 import { CHECKED_ON_OFFICIAL_SITES, LAST_REVIEWED, SUPPORT, supportFor, telLink } from './data/support.js';
 import { formatDay } from './dates.js';
+import { setCountry } from './store.js';
 import { el, externalLink } from './ui.js';
 
 export function setupSupport(getPage) {
@@ -40,7 +41,7 @@ export function setupSupport(getPage) {
 
   select.addEventListener('change', () => {
     const country = select.value || null;
-    getPage().update((data) => ({ ...data, settings: { ...data.settings, country } }));
+    getPage().update((data) => setCountry(data, country));
   });
 
   return { render };

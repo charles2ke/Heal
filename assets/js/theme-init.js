@@ -15,7 +15,9 @@
     // Storage is unavailable: follow the system theme.
   }
   try {
-    var saved = JSON.parse(localStorage.getItem('heal:v1'));
+    var stored = localStorage.getItem('heal:v2');
+    if (stored === null && localStorage.getItem('heal:v2:migrated') !== 'complete') stored = localStorage.getItem('heal:v1');
+    var saved = JSON.parse(stored);
     var display = (saved && saved.settings && saved.settings.display) || {};
     var root = document.documentElement;
     if (display.textSize === 'large' || display.textSize === 'larger') root.setAttribute('data-text-size', display.textSize);

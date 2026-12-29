@@ -4,7 +4,7 @@
 //
 // `npm run sw:version` writes VERSION and ASSETS (see scripts/sw-version.js).
 
-const VERSION = 'fe52462c7f09';
+const VERSION = '824499bdc327';
 const ASSETS = [
   'assets/css/styles.css',
   'assets/icon.svg',
@@ -92,19 +92,17 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// Choosing a reminder opens the check-in, in a Heal window that's already open
-// if there is one.
+// Choosing a reminder opens the check-in without navigating away from an
+// existing page, which could contain an unsaved draft.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil(
     (async () => {
       const page = new URL('you.html#checkin', self.location).href;
       const windows = await self.clients.matchAll({ type: 'window' });
-      const open = windows.find((client) => client.url.startsWith(self.registration.scope));
-      if (!open) return self.clients.openWindow(page);
-      const focused = await open.focus();
-      // A page this worker doesn't control yet can't be moved, but it's in front.
-      return focused.navigate(page).catch(() => focused);
+      const open = windows.find((client) => client.url === page);
+      if (open) return open.focus();
+      return self.clients.openWindow(page);
     })(),
   );
 });

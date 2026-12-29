@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 
 import { LAST_REVIEWED, SUPPORT, supportFor, telLink } from '../../assets/js/data/support.js';
 import { isDateKey } from '../../assets/js/dates.js';
+import { emptyData, normalizeData, setCountry } from '../../assets/js/store.js';
 
 describe('support by country', () => {
   it('has complete entries, in order of country', () => {
@@ -22,5 +23,15 @@ describe('support by country', () => {
   it('knows nothing about other countries', () => {
     assert.equal(supportFor(null), null);
     assert.equal(supportFor('XX'), null);
+  });
+
+  it('records an explicit country choice, including clearing it', () => {
+    const cleared = normalizeData(setCountry(emptyData(), null)).settings;
+    assert.equal(cleared.country, null);
+    assert.equal(cleared.countryExplicit, true);
+
+    const selected = normalizeData(setCountry(emptyData(), 'IE')).settings;
+    assert.equal(selected.country, 'IE');
+    assert.equal(selected.countryExplicit, true);
   });
 });

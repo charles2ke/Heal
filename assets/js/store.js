@@ -4,7 +4,10 @@
 
 import { isDateKey } from './dates.js';
 
-export const STORAGE_KEY = 'heal:v1';
+export const STORAGE_KEY = 'heal:v2';
+const LEGACY_STORAGE_KEY = 'heal:v1';
+const MIGRATION_MARKER_KEY = 'heal:v2:migrated';
+const MIGRATION_MARKER_VALUE = 'complete';
 // Version 2 added sleep and settings. Version 1 data and files still load; an
 // older Heal refuses a version 2 file rather than quietly losing its sleep log.
 export const SCHEMA_VERSION = 2;
@@ -30,9 +33,11 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 export function defaultSettings() {
   return {
     country: null,
+    countryExplicit: false,
     reminder: { enabled: false, time: '19:00', shownOn: null },
     programmes: [],
     display: { textSize: 'normal', motion: 'system', contrast: 'system' },
+    displayExplicit: { textSize: false, motion: false, contrast: false },
     suggestionHiddenOn: null,
   };
 }
@@ -45,6 +50,10 @@ export const DISPLAY_CHOICES = Object.freeze({
 
 export function emptyData() {
   return { version: SCHEMA_VERSION, checkins: [], sleep: [], gratitude: [], kindness: [], pledges: [], settings: defaultSettings() };
+}
+
+export function setCountry(data, country) {
+  return { ...data, settings: { ...data.settings, country, countryExplicit: true } };
 }
 
 export function makeId() {
@@ -72,7 +81,7 @@ export function isTime(value) {
 
 // Hours of sleep, in half hours.
 export function isSleepHours(value) {
-  return Number.isInteger(value * 2) && typeof value === 'number' && value >= 0 && value <= LIMITS.sleepHours;
+  return typeof value === 'number' && Number.isInteger(value * 2) && value >= 0 && value <= LIMITS.sleepHours;
 }
 
 function asArray(value) {
@@ -182,6 +191,8 @@ function normalizeSettings(raw) {
   const defaults = defaultSettings();
   const reminder = isRecord(source.reminder) ? source.reminder : {};
   const display = isRecord(source.display) ? source.display : {};
+  const displayExplicit = isRecord(source.displayExplicit) ? source.displayExplicit : {};
+  const country = typeof source.country === 'string' && COUNTRY_PATTERN.test(source.country) ? source.country : null;
   const programmes = new Map();
   for (const item of asArray(source.programmes)) {
     if (!isRecord(item) || !isSlug(item.id) || !isDateKey(item.startedOn) || programmes.has(item.id)) continue;
@@ -189,8 +200,10 @@ function normalizeSettings(raw) {
     if (programmes.size === LIMITS.programmes) break;
   }
   const choice = (name) => (DISPLAY_CHOICES[name].includes(display[name]) ? display[name] : defaults.display[name]);
+  const explicitChoice = (name) => displayExplicit[name] === true || choice(name) !== defaults.display[name];
   return {
-    country: typeof source.country === 'string' && COUNTRY_PATTERN.test(source.country) ? source.country : null,
+    country,
+    countryExplicit: source.countryExplicit === true || country !== null,
     reminder: {
       enabled: reminder.enabled === true,
       time: isTime(reminder.time) ? reminder.time : defaults.reminder.time,
@@ -198,6 +211,11 @@ function normalizeSettings(raw) {
     },
     programmes: [...programmes.values()],
     display: { textSize: choice('textSize'), motion: choice('motion'), contrast: choice('contrast') },
+    displayExplicit: {
+      textSize: explicitChoice('textSize'),
+      motion: explicitChoice('motion'),
+      contrast: explicitChoice('contrast'),
+    },
     suggestionHiddenOn: isDateKey(source.suggestionHiddenOn) ? source.suggestionHiddenOn : null,
   };
 }
@@ -248,7 +266,24 @@ export class Store {
     if (!this.storage || !this.persistent) return normalizeData(this.memory);
     try {
       const raw = this.storage.getItem(this.key);
-      return raw ? normalizeData(JSON.parse(raw)) : emptyData();
+      if (raw !== null) return raw ? normalizeData(JSON.parse(raw)) : emptyData();
+      if (this.key !== STORAGE_KEY) return emptyData();
+      if (this.storage.getItem(MIGRATION_MARKER_KEY) === MIGRATION_MARKER_VALUE) return emptyData();
+      const legacy = this.storage.getItem(LEGACY_STORAGE_KEY);
+      if (legacy === null) return emptyData();
+      const migrated = normalizeData(JSON.parse(legacy));
+      this.memory = migrated;
+      try {
+        this.storage.setItem(this.key, JSON.stringify(migrated));
+        try {
+          this.storage.setItem(MIGRATION_MARKER_KEY, MIGRATION_MARKER_VALUE);
+        } catch {
+          // The migrated document remains authoritative even if marking fails.
+        }
+      } catch {
+        this.persistent = false;
+      }
+      return migrated;
     } catch {
       return emptyData();
     }
@@ -300,7 +335,9 @@ export class Store {
       this.data = emptyData();
       if (!this.storage) return true;
       try {
+        if (this.key === STORAGE_KEY) this.storage.setItem(MIGRATION_MARKER_KEY, MIGRATION_MARKER_VALUE);
         this.storage.removeItem(this.key);
+        if (this.key === STORAGE_KEY) this.storage.removeItem(LEGACY_STORAGE_KEY);
         return true;
       } catch {
         return false;

@@ -106,10 +106,13 @@ export function createSessionPlayer() {
   }
 
   function resume() {
+    const replayNarration = speech.checked && Boolean(localVoice());
+    if (replayNarration && shownIndex >= 0) elapsed = stepStart(session, shownIndex);
     resumedAt = performance.now();
     timer = setInterval(tick, 200);
     pauseButton.textContent = 'Pause';
     keepAwake();
+    if (replayNarration) shownIndex = -1;
     tick();
   }
 

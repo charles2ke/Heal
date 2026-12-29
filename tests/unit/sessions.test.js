@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { createSessionPlayer } from '../../assets/js/session-dialog.js';
 import { SESSIONS, sessionFor, sessionLength, sessionSeconds, sessionStep, stepStart } from '../../assets/js/sessions.js';
 
 describe('guided sessions', () => {
@@ -23,5 +24,85 @@ describe('guided sessions', () => {
   it('say how long they take', () => {
     assert.equal(sessionLength(sessionFor('calm')), 'About 2 minutes');
     assert.equal(sessionLength(sessionFor('wind-down')), 'About 5 minutes');
+  });
+
+  it('reads the current prompt again when narration resumes after a pause', () => {
+    const ids = [
+      'session-dialog', 'session-title', 'session-text', 'session-progress',
+      'session-pause', 'session-next', 'session-close', 'session-speech',
+      'session-speech-label', 'session-support',
+    ];
+    const elements = Object.fromEntries(ids.map((id) => [id, {
+      hidden: false,
+      checked: id === 'session-speech',
+      listeners: {},
+      addEventListener(type, listener) { this.listeners[type] = listener; },
+      click() { this.listeners.click?.(); },
+      focus() {},
+      showModal() { this.open = true; },
+      close() {
+        this.open = false;
+        this.listeners.close?.();
+      },
+    }]));
+    const globals = ['document', 'speechSynthesis', 'SpeechSynthesisUtterance', 'setInterval', 'clearInterval', 'performance'];
+    const previous = new Map(globals.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+    const spoken = [];
+    let clock = 0;
+    let tick;
+    const replace = (name, value) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+    replace('document', { getElementById: (id) => elements[id] });
+    replace('speechSynthesis', {
+      getVoices: () => [{ localService: true, lang: 'en-GB' }],
+      addEventListener() {},
+      cancel() {},
+      speak: (utterance) => spoken.push(utterance.text),
+    });
+    replace('SpeechSynthesisUtterance', class {
+      constructor(text) { this.text = text; }
+    });
+    replace('setInterval', (callback) => {
+      tick = callback;
+      return 1;
+    });
+    replace('clearInterval', () => {});
+    replace('performance', { now: () => clock });
+
+    try {
+      const player = createSessionPlayer();
+      player.start(sessionFor('calm'));
+      assert.equal(spoken.length, 1);
+      clock = 7_900;
+      elements['session-pause'].click();
+      elements['session-pause'].click();
+      assert.equal(spoken.length, 2);
+      assert.equal(spoken[1], spoken[0]);
+      clock = 15_899;
+      tick();
+      assert.equal(elements['session-text'].textContent, spoken[0]);
+      clock = 15_900;
+      tick();
+      assert.equal(elements['session-text'].textContent, sessionFor('calm').steps[1].text);
+      elements['session-close'].click();
+
+      elements['session-speech'].checked = false;
+      clock = 0;
+      player.start(sessionFor('calm'));
+      clock = 7_900;
+      elements['session-pause'].click();
+      elements['session-pause'].click();
+      clock = 7_999;
+      tick();
+      assert.equal(elements['session-text'].textContent, sessionFor('calm').steps[0].text);
+      clock = 8_000;
+      tick();
+      assert.equal(elements['session-text'].textContent, sessionFor('calm').steps[1].text);
+      elements['session-close'].click();
+    } finally {
+      for (const [name, descriptor] of previous) {
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+        else delete globalThis[name];
+      }
+    }
   });
 });

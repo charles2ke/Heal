@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import { NOW, TODAY, daysAgo, demoData, expect, savedData, seed, test } from './fixtures.js';
+import { NOW, STORAGE_KEY, TODAY, daysAgo, demoData, expect, savedData, seed, test } from './fixtures.js';
 
 async function checkIn(page, mood) {
   await page.locator('.mood-options label', { hasText: mood }).click();
@@ -8,6 +8,91 @@ async function checkIn(page, mood) {
 }
 
 test.describe('sleep', () => {
+  async function saveNightInOtherTab(other, night) {
+    await other.evaluate(
+      ([key, value]) => {
+        const data = JSON.parse(localStorage.getItem(key));
+        data.sleep = [...data.sleep.filter(({ date }) => date !== value.date), value];
+        localStorage.setItem(key, JSON.stringify(data));
+      },
+      [STORAGE_KEY, night],
+    );
+  }
+
+  for (const initialSleep of [[], [{ date: TODAY, quality: 2, hours: 5 }]]) {
+    test(`a mood-only save preserves another tab's sleep with ${initialSleep.length ? 'stale' : 'blank'} sleep fields`, async ({ page, context }) => {
+      await seed(page, { checkins: [{ date: TODAY, mood: 3, note: '' }], sleep: initialSleep });
+      await page.goto('/you.html');
+      await page.getByLabel('Anything on your mind?').fill('A new note');
+      const other = await context.newPage();
+      await other.goto('/index.html');
+      const night = { date: TODAY, quality: 4, hours: 7.5 };
+      await saveNightInOtherTab(other, night);
+
+      await expect(page.getByLabel('Hours slept')).toHaveValue(initialSleep.length ? '5' : '');
+      await checkIn(page, 'Good');
+      await expect(page.locator('#checkin-status')).toContainText('updated');
+      expect((await savedData(page)).sleep).toEqual([night]);
+      expect((await savedData(page)).checkins).toEqual([{ date: TODAY, mood: 4, note: 'A new note' }]);
+      await other.close();
+    });
+  }
+
+  test('explicit sleep edits win, but later mood-only saves preserve another tab’s sleep', async ({ page, context }) => {
+    await seed(page, { checkins: [{ date: TODAY, mood: 3, note: '' }], sleep: [{ date: TODAY, quality: 2, hours: 5 }] });
+    await page.goto('/you.html');
+    await page.getByLabel('Sleep quality').selectOption('Good');
+    await page.getByLabel('Hours slept').fill('7.5');
+    const other = await context.newPage();
+    await other.goto('/index.html');
+    await saveNightInOtherTab(other, { date: TODAY, quality: 5, hours: 9 });
+    await checkIn(page, 'Good');
+    await expect.poll(async () => (await savedData(page)).sleep).toEqual([{ date: TODAY, quality: 4, hours: 7.5 }]);
+
+    await page.getByLabel('Sleep quality').selectOption('Not saying');
+    await page.getByLabel('Hours slept').fill('');
+    await saveNightInOtherTab(other, { date: TODAY, quality: 5, hours: 8 });
+    await page.locator('#checkin-submit').click();
+    await expect.poll(async () => (await savedData(page)).sleep).toEqual([]);
+
+    const night = { date: TODAY, quality: 3, hours: 6 };
+    await saveNightInOtherTab(other, night);
+    await checkIn(page, 'Great');
+    await expect.poll(async () => (await savedData(page)).checkins[0].mood).toBe(5);
+    expect((await savedData(page)).sleep).toEqual([night]);
+    await other.close();
+  });
+
+  test('loading another day or reloading resets unsaved sleep edits', async ({ page, context }) => {
+    const yesterday = daysAgo(1);
+    await seed(page, {
+      checkins: [{ date: TODAY, mood: 3, note: '' }, { date: yesterday, mood: 3, note: '' }],
+      sleep: [{ date: TODAY, quality: 2, hours: 5 }],
+    });
+    await page.goto('/you.html');
+    await page.getByLabel('Hours slept').fill('8');
+    await page.getByLabel('Check in for').selectOption(yesterday);
+    const other = await context.newPage();
+    await other.goto('/index.html');
+    const lastNight = { date: yesterday, quality: 4, hours: 7 };
+    await saveNightInOtherTab(other, lastNight);
+    await checkIn(page, 'Good');
+    await expect.poll(async () => (await savedData(page)).checkins.find(({ date }) => date === yesterday).mood).toBe(4);
+    expect((await savedData(page)).sleep).toEqual(expect.arrayContaining([lastNight]));
+
+    await page.getByLabel('Check in for').selectOption(TODAY);
+    await expect(page.getByLabel('Hours slept')).toHaveValue('5');
+    await page.getByLabel('Hours slept').fill('8');
+    await page.reload();
+    await expect(page.getByLabel('Hours slept')).toHaveValue('5');
+    const night = { date: TODAY, quality: 5, hours: 9 };
+    await saveNightInOtherTab(other, night);
+    await checkIn(page, 'Great');
+    await expect.poll(async () => (await savedData(page)).checkins.find(({ date }) => date === TODAY).mood).toBe(5);
+    expect((await savedData(page)).sleep).toEqual(expect.arrayContaining([lastNight, night]));
+    await other.close();
+  });
+
   test('is saved with a check-in, and can be cleared', async ({ page }) => {
     await page.goto('/you.html');
     await page.getByLabel('Sleep quality').selectOption('Good');

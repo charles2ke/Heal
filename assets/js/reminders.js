@@ -98,33 +98,32 @@ export async function showReminder() {
   if (registration?.active) return registration.showNotification(REMINDER_TITLE, options);
   const notification = new Notification(REMINDER_TITLE, options);
   notification.addEventListener('click', () => {
-    globalThis.focus();
-    location.assign(REMINDER_PAGE);
+    globalThis.open(REMINDER_PAGE, '_blank');
   });
   return undefined;
 }
 
-// Checks each time it's called whether the chosen time has just passed. Marking
-// the reminder as shown happens under the store's lock, on the latest saved
-// data, so it can't appear twice from two tabs or after checking in elsewhere.
+// Check eligibility and deliver under the store's cross-tab lock, so another
+// tab can't change the reminder or deliver it at the same time.
 export function createReminderCheck(store, show = showReminder, permission = notificationState) {
   let previous = new Date();
   return async (now = new Date()) => {
     const since = previous;
     previous = now;
+    if (!store.locks?.request) return false;
     if (permission() !== 'granted' || !reminderDue(store.read(), since, now)) return false;
     const today = toDateKey(now);
-    let claimed = false;
-    const saved = await store.update((data) => {
-      claimed = wantsReminder(data, today);
-      return claimed ? setReminder(data, { shownOn: today }) : data;
-    });
-    if (!claimed || !saved) return false;
+    let delivered = false;
     try {
-      await show();
-      return true;
+      const saved = await store.update(async (data) => {
+        if (permission() !== 'granted' || !reminderDue(data, since, now)) return data;
+        await show();
+        delivered = true;
+        return setReminder(data, { shownOn: today });
+      });
+      return Boolean(saved && delivered);
     } catch {
-      // The browser refused. There's nothing useful to do, and nothing is lost.
+      // The browser refused; leave the reminder eligible for a later attempt.
       return false;
     }
   };

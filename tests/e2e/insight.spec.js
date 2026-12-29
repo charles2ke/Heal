@@ -124,3 +124,83 @@ test('an encrypted backup only opens with its passphrase', async ({ page }) => {
   expect(saved.sleep).toHaveLength(1);
   expect(saved.settings.country).toBe('IE');
 });
+
+test('refuses an encrypted export whose UTF-8 data exceeds the import limit', async ({ page }) => {
+  await page.goto('/index.html');
+  const bytes = await page.evaluate(async (today) => {
+    const { Store } = await import('/assets/js/store.js');
+    const { exportPayload } = await import('/assets/js/impact.js');
+    const store = new Store();
+    const dateFor = (index) => new Date(Date.parse(`${today}T12:00:00Z`) - index * 86400000).toISOString().slice(0, 10);
+    await store.update((data) => {
+      data.checkins = Array.from({ length: 5000 }, (_, index) => ({ date: dateFor(index), mood: 4, note: '安'.repeat(280) }));
+      data.kindness = Array.from({ length: 1800 }, (_, index) => ({ id: `k${index}`, date: dateFor(index), ideaId: null, text: '安'.repeat(200) }));
+      return data;
+    });
+    return new Blob([JSON.stringify(exportPayload(store.read(), new Date(`${today}T12:00:00Z`)), null, 2)]).size;
+  }, TODAY);
+  expect(bytes).toBeGreaterThan(5 * 1024 * 1024);
+  await page.goto('/impact.html');
+  const downloads = [];
+  page.on('download', (download) => downloads.push(download));
+  await page.getByRole('button', { name: 'Export an encrypted backup' }).click();
+  await expect(page.locator('#data-status')).toHaveText('Your data is too large for an encrypted backup that Heal can import. Nothing was exported.');
+  await expect(page.locator('#encrypt-dialog')).toBeHidden();
+  expect(downloads).toHaveLength(0);
+});
+
+for (const choice of ['cancel', 'merge', 'replace']) {
+  test(`asks before an empty-device import enables reminders: ${choice}`, async ({ page }) => {
+    await page.goto('/impact.html');
+    const backup = {
+      app: 'heal',
+      version: 2,
+      data: { settings: { reminder: { enabled: true, time: '21:00' } } },
+    };
+    await page.locator('#import-file').setInputFiles({
+      name: 'reminders.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(backup)),
+    });
+    const dialog = page.locator('#import-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('Replacing will turn on daily reminders on this device.');
+    expect(await savedData(page)).toBeNull();
+    await page.locator(`#import-${choice}`).click();
+    if (choice === 'cancel') {
+      await expect(page.locator('#data-status')).toHaveText('Import cancelled. Nothing was changed.');
+      expect(await savedData(page)).toBeNull();
+    } else {
+      await expect(dialog).toBeHidden();
+      await expect.poll(async () => (await savedData(page))?.settings.reminder.enabled).toBe(choice === 'replace');
+    }
+  });
+}
+
+for (const hasCheckins of [false, true]) {
+  for (const range of ['30', '90', '365']) {
+    test(`calendar navigation leaves the ${range}-day mood summary unchanged (${hasCheckins ? 'saved' : 'empty'})`, async ({ page }) => {
+      if (hasCheckins) await seed(page, demoData());
+      await page.goto('/impact.html');
+      await page.locator('#mood-range').selectOption(range);
+      await page.evaluate(() => {
+        const summary = document.getElementById('mood-summary');
+        window.summaryMutations = 0;
+        window.summaryLink = summary.querySelector('a');
+        new MutationObserver((records) => { window.summaryMutations += records.length; })
+          .observe(summary, { childList: true, characterData: true, subtree: true });
+      });
+      const summary = await page.locator('#mood-summary').textContent();
+      await page.locator('#calendar-body button[tabindex="0"]').press('ArrowLeft');
+      await expect(page.locator('#day-heading')).toHaveText('Monday 9 March');
+      await expect(page.locator('#mood-summary')).toHaveText(summary);
+      expect(await page.evaluate(() => window.summaryMutations)).toBe(0);
+      if (!hasCheckins && range === '30') {
+        expect(await page.evaluate(() => window.summaryLink === document.querySelector('#mood-summary a'))).toBe(true);
+      }
+      await page.locator('#mood-range').selectOption(range === '30' ? '90' : '30');
+      await expect(page.locator('#mood-summary')).not.toHaveText(summary);
+      expect(await page.evaluate(() => window.summaryMutations)).toBeGreaterThan(0);
+    });
+  }
+}

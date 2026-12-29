@@ -165,13 +165,21 @@ function mergePledges(mine, incoming) {
 function mergeSettings(mine, theirs) {
   const defaults = defaultSettings();
   const display = {};
+  const displayExplicit = {};
   for (const name of Object.keys(defaults.display)) {
-    display[name] = mine.display[name] === defaults.display[name] ? theirs.display[name] : mine.display[name];
+    const mineExplicit = mine.displayExplicit[name];
+    const theirExplicit = theirs.displayExplicit[name];
+    const useMine = mineExplicit || !theirExplicit;
+    display[name] = useMine ? mine.display[name] : theirs.display[name];
+    displayExplicit[name] = useMine ? mineExplicit : theirExplicit;
   }
+  const useMyCountry = mine.countryExplicit || !theirs.countryExplicit;
   return {
     ...mine,
-    country: mine.country ?? theirs.country,
+    country: useMyCountry ? mine.country : theirs.country,
+    countryExplicit: useMyCountry ? mine.countryExplicit : theirs.countryExplicit,
     display,
+    displayExplicit,
     // Normalising keeps the first of each, which is this browser's.
     programmes: [...mine.programmes, ...theirs.programmes],
   };

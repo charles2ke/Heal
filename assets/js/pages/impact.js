@@ -157,7 +157,8 @@ function renderLongTrend(data, today) {
   const trend = longTrend(data, today, moodRange.value);
   moodChart.hidden = !trend.checkins;
   const average = trend.averageMood === null ? "That's too few for an average." : `Your mood averaged ${trend.averageMood} out of 5.`;
-  moodSummary.textContent = trend.checkins ? `You checked in on ${plural(trend.checkins, 'day', 'days')} in ${range.label}. ${average}` : `No check-ins in ${range.label}.`;
+  const summary = trend.checkins ? `You checked in on ${plural(trend.checkins, 'day', 'days')} in ${range.label}. ${average}` : `No check-ins in ${range.label}.`;
+  if (moodSummary.textContent !== summary) moodSummary.textContent = summary;
   moodStart.textContent = range.unit === 'month' ? formatMonth(monthOf(trend.start)) : shortDay(trend.start, today);
   moodFew.hidden = !trend.periods.some((period) => period.checkins && period.averageMood === null);
   moodBars.setAttribute('aria-label', `Your average mood each ${range.unit}`);
@@ -244,13 +245,17 @@ function renderDailyTrend(data, today) {
   moodBars.setAttribute('aria-label', 'Your mood on each day you checked in');
   moodChart.hidden = !trend.checkins;
   if (trend.checkins) {
-    moodSummary.textContent = moodSentence(trend, `the last ${TREND_DAYS} days`);
+    const summary = moodSentence(trend, `the last ${TREND_DAYS} days`);
+    if (moodSummary.textContent !== summary) moodSummary.textContent = summary;
   } else {
-    moodSummary.replaceChildren(
-      `No check-ins in the last ${TREND_DAYS} days. `,
-      el('a', { attrs: { href: 'you.html#checkin' }, text: 'Check in on the For you page' }),
-      ' to see how your mood changes over time.',
-    );
+    const summary = `No check-ins in the last ${TREND_DAYS} days. Check in on the For you page to see how your mood changes over time.`;
+    if (moodSummary.textContent !== summary) {
+      moodSummary.replaceChildren(
+        `No check-ins in the last ${TREND_DAYS} days. `,
+        el('a', { attrs: { href: 'you.html#checkin' }, text: 'Check in on the For you page' }),
+        ' to see how your mood changes over time.',
+      );
+    }
   }
   moodStart.textContent = formatDay(trend.days[0].date, { day: 'numeric', month: 'short' });
   moodBars.replaceChildren(
@@ -593,9 +598,14 @@ if (!canEncrypt()) {
 
 encryptedButton.addEventListener('click', async () => {
   const data = page.store.reload();
+  const text = exportText(data);
+  if (new Blob([text]).size > MAX_IMPORT_BYTES) {
+    announce(dataStatus, "Your data is too large for an encrypted backup that Heal can import. Nothing was exported.");
+    return;
+  }
   const result = await askToEncrypt(async (passphrase, confirmation) => {
     const problem = passphraseProblem(passphrase, confirmation);
-    return problem ? { error: problem } : { text: await encryptBackup(exportText(data), passphrase) };
+    return problem ? { error: problem } : { text: await encryptBackup(text, passphrase) };
   });
   if (!result) return;
   download(result.text, 'application/json', backupFilename(page.today()));
@@ -615,8 +625,11 @@ csvButton.addEventListener('click', () => {
 importButton.addEventListener('click', () => importInput.click());
 
 // Resolves to "merge", "replace", or "" if the person cancels.
-function askHowToImport(fileCount, hereCount) {
+function askHowToImport(fileCount, hereCount, enablesReminders) {
   importDialogText.textContent = `The file has ${plural(fileCount, 'entry', 'entries')}. This browser already has ${plural(hereCount, 'entry', 'entries')}.`;
+  if (enablesReminders) {
+    importDialogText.textContent += ' Replacing will turn on daily reminders on this device. Choose Combine to keep reminders off.';
+  }
   importDialog.returnValue = '';
   return new Promise((resolve) => {
     importDialog.addEventListener('close', () => resolve(importDialog.returnValue), { once: true });
@@ -703,8 +716,9 @@ importInput.addEventListener('change', async () => {
   }
   const current = page.store.reload();
   let choice = 'replace';
-  if (hasAnythingSaved(current)) {
-    choice = await askHowToImport(countEntries(result.data), countEntries(current));
+  const enablesReminders = result.data.settings.reminder.enabled && !current.settings.reminder.enabled;
+  if (hasAnythingSaved(current) || enablesReminders) {
+    choice = await askHowToImport(countEntries(result.data), countEntries(current), enablesReminders);
     importButton.focus();
   }
   if (!choice) {

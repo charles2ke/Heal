@@ -16,7 +16,8 @@ import {
   summarize,
   toCsv,
 } from '../../assets/js/impact.js';
-import { LIMITS, SCHEMA_VERSION, countEntries, emptyData, normalizeData } from '../../assets/js/store.js';
+import { LIMITS, SCHEMA_VERSION, countEntries, emptyData, normalizeData, setCountry } from '../../assets/js/store.js';
+import { setDisplay } from '../../assets/js/display.js';
 
 const sample = normalizeData({
   checkins: [
@@ -389,6 +390,21 @@ describe('spreadsheet export', () => {
 });
 
 describe('sleep and settings in exports', () => {
+  it('imports valid entries alongside JSON sleep hours that cannot be coerced', () => {
+    const result = parseImport(JSON.stringify({
+      app: 'heal',
+      version: 2,
+      data: {
+        checkins: [{ date: '2026-03-10', mood: 4, note: 'Keep this' }],
+        sleep: [{ date: '2026-03-10', hours: { toString: null } }],
+      },
+    }));
+    assert.equal(result.ok, true);
+    assert.equal(result.skipped, 1);
+    assert.equal(result.data.checkins[0].note, 'Keep this');
+    assert.deepEqual(result.data.sleep, []);
+  });
+
   const night = (date, quality, hours) => ({ date, quality, hours });
   const settings = (changes) => ({ ...emptyData().settings, ...changes });
 
@@ -422,9 +438,51 @@ describe('sleep and settings in exports', () => {
     assert.deepEqual(merged.programmes, [{ id: 'kindness-7', startedOn: '2026-03-05' }, { id: 'gratitude-14', startedOn: '2026-03-01' }]);
   });
 
+  it('preserves explicit default display choices while filling unchosen values', () => {
+    const mine = normalizeData(setDisplay(emptyData(), 'textSize', 'normal'));
+    const theirs = normalizeData({ settings: { display: { textSize: 'large' } } });
+    const merged = mergeData(mine, theirs).data.settings;
+    assert.equal(merged.display.textSize, 'normal');
+    assert.equal(merged.displayExplicit.textSize, true);
+
+    const legacyMine = normalizeData({ settings: { display: { textSize: 'normal' } } });
+    const legacyMerge = mergeData(legacyMine, theirs).data.settings;
+    assert.equal(legacyMerge.display.textSize, 'large');
+    assert.equal(legacyMerge.displayExplicit.textSize, true);
+
+    const explicitDefault = normalizeData(setDisplay(emptyData(), 'motion', 'system'));
+    const firstMerge = mergeData(emptyData(), explicitDefault).data;
+    assert.equal(firstMerge.settings.displayExplicit.motion, true);
+    const laterImport = normalizeData(setDisplay(emptyData(), 'motion', 'reduce'));
+    const secondMerge = mergeData(firstMerge, laterImport).data.settings;
+    assert.equal(secondMerge.display.motion, 'system');
+    assert.equal(secondMerge.displayExplicit.motion, true);
+  });
+
+  it('preserves an explicitly cleared country while filling unchosen countries', () => {
+    const mine = normalizeData(setCountry(emptyData(), null));
+    const theirs = normalizeData({ settings: { country: 'IE' } });
+    const merged = mergeData(mine, theirs).data.settings;
+    assert.equal(merged.country, null);
+    assert.equal(merged.countryExplicit, true);
+
+    const legacyMine = normalizeData({ settings: { country: null } });
+    const legacyMerge = mergeData(legacyMine, theirs).data.settings;
+    assert.equal(legacyMerge.country, 'IE');
+    assert.equal(legacyMerge.countryExplicit, true);
+
+    const importedClear = normalizeData(setCountry(emptyData(), null));
+    const firstMerge = mergeData(emptyData(), importedClear).data;
+    const laterImport = mergeData(firstMerge, theirs).data.settings;
+    assert.equal(laterImport.country, null);
+    assert.equal(laterImport.countryExplicit, true);
+  });
+
   it('counts choices as something to lose', () => {
     assert.equal(hasAnythingSaved(emptyData()), false);
     assert.equal(hasAnythingSaved(normalizeData({ settings: { country: 'IE' } })), true);
+    assert.equal(hasAnythingSaved(setCountry(emptyData(), null)), true);
+    assert.equal(hasAnythingSaved(setDisplay(emptyData(), 'textSize', 'normal')), true);
   });
 
   it('puts sleep in the spreadsheet', () => {

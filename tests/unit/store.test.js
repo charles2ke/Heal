@@ -297,6 +297,34 @@ describe('Store', () => {
     assert.deepEqual(data.settings, emptyData().settings);
   });
 
+  it('migrates the old storage key and isolates new writes from older app versions', async () => {
+    const storage = new MemoryStorage();
+    storage.setItem('heal:v1', JSON.stringify({
+      checkins: [{ date: '2026-03-10', mood: 3, note: 'saved' }],
+      sleep: [{ date: '2026-03-10', quality: 4, hours: 8 }],
+      settings: { country: 'IE' },
+    }));
+    const store = new Store(storage, STORAGE_KEY, locks);
+
+    assert.equal(store.data.checkins[0].note, 'saved');
+    assert.equal(JSON.parse(storage.getItem(STORAGE_KEY)).checkins[0].note, 'saved');
+    await store.update((data) => ({ ...data, kindness: [{ id: 'k1', date: '2026-03-10', text: 'new version' }] }));
+    storage.setItem('heal:v1', JSON.stringify({ checkins: [{ date: '2026-03-11', mood: 1, note: 'old version write' }] }));
+    const isolated = new Store(storage, STORAGE_KEY, locks).data;
+    assert.equal(isolated.checkins[0].note, 'saved');
+    assert.deepEqual(isolated.sleep, [{ date: '2026-03-10', quality: 4, hours: 8 }]);
+    assert.equal(isolated.settings.country, 'IE');
+
+    assert.equal(await store.clear(), true);
+    assert.equal(storage.getItem(STORAGE_KEY), null);
+    assert.equal(storage.getItem('heal:v1'), null);
+    assert.deepEqual(new Store(storage, STORAGE_KEY, locks).data, emptyData());
+
+    storage.setItem('heal:v1', JSON.stringify({ checkins: [{ date: '2026-03-11', mood: 1, note: 'old tab write' }] }));
+    assert.deepEqual(new Store(storage, STORAGE_KEY, locks).data, emptyData());
+    assert.equal(storage.getItem(STORAGE_KEY), null);
+  });
+
   it('clears everything', async () => {
     const storage = new MemoryStorage();
     const store = new Store(storage, STORAGE_KEY, locks);
@@ -325,6 +353,14 @@ describe('sleep and settings', () => {
     ]);
   });
 
+  it('rejects object-valued hours without coercing them', () => {
+    let coerced = false;
+    const hours = { valueOf() { coerced = true; return 7.5; } };
+    const { sleep } = normalizeData({ sleep: [{ date: '2026-03-10', quality: null, hours }] });
+    assert.deepEqual(sleep, []);
+    assert.equal(coerced, false);
+  });
+
   it('replaces choices it does not recognise with the defaults', () => {
     const { settings } = normalizeData({
       settings: {
@@ -336,6 +372,19 @@ describe('sleep and settings', () => {
       },
     });
     const defaults = emptyData().settings;
-    assert.deepEqual(settings, { ...defaults, display: { ...defaults.display, motion: 'reduce' }, programmes: [{ id: 'kindness-7', startedOn: '2026-03-01' }] });
+    assert.deepEqual(settings, {
+      ...defaults,
+      display: { ...defaults.display, motion: 'reduce' },
+      displayExplicit: { ...defaults.displayExplicit, motion: true },
+      programmes: [{ id: 'kindness-7', startedOn: '2026-03-01' }],
+    });
+  });
+
+  it('preserves explicit country clears and infers legacy country choices', () => {
+    const cleared = normalizeData({ settings: { country: null, countryExplicit: true } }).settings;
+    assert.equal(cleared.country, null);
+    assert.equal(cleared.countryExplicit, true);
+    assert.equal(normalizeData({ settings: { country: null } }).settings.countryExplicit, false);
+    assert.equal(normalizeData({ settings: { country: 'IE' } }).settings.countryExplicit, true);
   });
 });

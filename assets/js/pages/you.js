@@ -77,6 +77,8 @@ let checkinDate = null;
 let choicesDate = null;
 let formDate = null;
 let formEdited = false;
+let sleepEdited = false;
+let sleepRevision = 0;
 
 // When the day changes, "Today" moves on to the new day and starts blank. An
 // earlier day stays chosen while it's still in the list, and so does a day with
@@ -99,6 +101,8 @@ function fillCheckinForm(data, date) {
   sleepHours.value = String(night?.hours ?? '');
   formDate = date;
   formEdited = false;
+  sleepEdited = false;
+  sleepRevision += 1;
 }
 
 function feelingQuestion(date, today) {
@@ -200,6 +204,10 @@ const page = startPage(render);
 
 checkinForm.addEventListener('input', (event) => {
   if (event.target !== daySelect) formEdited = true;
+  if (event.target === sleepQuality || event.target === sleepHours) {
+    sleepEdited = true;
+    sleepRevision += 1;
+  }
 });
 
 daySelect.addEventListener('change', () => {
@@ -234,7 +242,14 @@ checkinForm.addEventListener('submit', async (event) => {
     return;
   }
   const existed = Boolean(checkinFor(page.store.data, date));
-  const saved = await page.update((data) => setSleep(setCheckin(data, { date, mood: Number(selected.value), note }), { date, quality, hours }));
+  const saveSleep = sleepEdited;
+  const submittedSleepRevision = sleepRevision;
+  const saved = await page.update((data) => {
+    const updated = setCheckin(data, { date, mood: Number(selected.value), note });
+    // An untouched sleep form may be older than a night saved in another tab.
+    return saveSleep ? setSleep(updated, { date, quality, hours }) : updated;
+  });
+  if (sleepRevision === submittedSleepRevision) sleepEdited = false;
   formEdited = false;
   if (!saved) announce(checkinStatus, "Check-in noted, but this browser can't save it.");
   else if (date !== today) {
