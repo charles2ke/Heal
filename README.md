@@ -1,3 +1,5 @@
+
+[![Sponsor](https://img.shields.io/badge/Sponsor-charles2ke-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/charles2ke)
 <p align="center">
   <a href="https://charles2ke.github.io/heal/"><img src="assets/icon.svg" alt="Heal" width="88" height="88"></a>
 </p>
