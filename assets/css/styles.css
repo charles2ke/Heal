@@ -90,6 +90,33 @@
   }
 }
 
+/* More contrast, when chosen or when the device asks for it: quieter text and
+   lines take the strongest colours of whichever theme is on. */
+:root:root[data-contrast="more"] {
+  --muted: var(--text);
+  --border: var(--field-border);
+  --field-border: var(--text);
+  --primary: var(--primary-strong);
+}
+
+@media (prefers-contrast: more) {
+  :root:root:root {
+    --muted: var(--text);
+    --border: var(--field-border);
+    --field-border: var(--text);
+    --primary: var(--primary-strong);
+  }
+}
+
+/* Everything is sized in rem, so it all grows with the text. */
+:root[data-text-size="large"] {
+  font-size: 115%;
+}
+
+:root[data-text-size="larger"] {
+  font-size: 135%;
+}
+
 *,
 *::before,
 *::after {
@@ -115,6 +142,7 @@ h2,
 h3 {
   line-height: 1.2;
   margin: 0 0 0.75rem;
+  overflow-wrap: anywhere;
 }
 
 h1 {
@@ -409,6 +437,9 @@ label {
 
 input[type="text"],
 input[type="search"],
+input[type="password"],
+input[type="number"],
+input[type="time"],
 textarea,
 select {
   width: 100%;
@@ -449,6 +480,7 @@ textarea {
 }
 
 .inline-form input {
+  min-width: 0;
   flex: 1 1 14rem;
   width: auto;
 }
@@ -493,7 +525,7 @@ textarea {
 .cards,
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 0.75rem;
   margin: 0;
   padding: 0;
@@ -592,7 +624,7 @@ textarea {
 .mood-options {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
   gap: 0.5rem;
 }
 
@@ -714,6 +746,7 @@ textarea {
 }
 
 .breathe-field {
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -808,6 +841,123 @@ textarea {
   justify-content: center;
 }
 
+/* Guided sessions */
+
+.calm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.calm h2 {
+  margin-bottom: 0.35rem;
+}
+
+.calm p {
+  margin: 0;
+}
+
+.sound-button.session-button {
+  grid-template-columns: 1fr;
+}
+
+.session-dialog {
+  text-align: center;
+}
+
+.session-dialog .button-row {
+  justify-content: center;
+  margin-block: 1rem;
+}
+
+.session-dialog .hint {
+  margin-bottom: 0;
+}
+
+.session-text {
+  display: grid;
+  place-items: center;
+  min-height: 9rem;
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.check-label {
+  margin-block: 0.75rem;
+  font-weight: 400;
+}
+
+.check-label input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-right: 0.35rem;
+  vertical-align: -0.15rem;
+  accent-color: var(--primary);
+}
+
+.dialog input[type="password"],
+.dialog input[type="text"] {
+  margin-bottom: 0.75rem;
+}
+
+.dialog h2 {
+  margin-top: 0;
+}
+
+.sleep-fields {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  border: 0;
+}
+
+.sleep-fields legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-weight: 700;
+}
+
+.breathe-controls input[type="number"],
+.breathe-controls input[type="time"] {
+  width: auto;
+  min-width: 6rem;
+}
+
+.nudge .suggestion-links {
+  margin-top: 0.5rem;
+  font-weight: 700;
+}
+
+.nudge .hint {
+  margin: 0.5rem 0 0.25rem;
+}
+
+.nudge .link-button {
+  padding-left: 0;
+}
+
+.support-country {
+  max-width: 20rem;
+  margin-bottom: 1rem;
+}
+
+.programme progress {
+  width: 100%;
+  accent-color: var(--primary);
+}
+
+.programme .button {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+.programme .link-button {
+  padding-left: 0;
+}
+
 .support {
   border-left: 6px solid var(--support);
 }
@@ -821,7 +971,7 @@ textarea {
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   gap: 0.75rem;
   margin: 0;
 }
@@ -855,6 +1005,7 @@ textarea {
 }
 
 .field {
+  min-width: 0;
   flex: 1 1 14rem;
 }
 
@@ -864,6 +1015,7 @@ textarea {
 
 .goals {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   margin: 0;
   padding: 0;
@@ -1003,7 +1155,7 @@ textarea {
 
 .pledge {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: 0.75rem;
   padding-block: 0.6rem;
@@ -1020,6 +1172,18 @@ textarea {
 .pledge label {
   margin: 0;
   cursor: pointer;
+}
+
+/* Too narrow for the button to sit beside the pledge, so it goes below. */
+@media (max-width: 24rem) {
+  .pledge {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .pledge .link-button {
+    grid-column: 2;
+    justify-self: start;
+  }
 }
 
 .pledge-body {
@@ -1163,6 +1327,26 @@ textarea {
   margin: 0.25rem 0 0;
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+/* Too few check-ins for an average: a stub that doesn't line up with any mood. */
+.mood-bar.few {
+  height: 0.75rem;
+  border: 1px solid var(--field-border);
+  border-bottom: 0;
+  background: repeating-linear-gradient(45deg, var(--surface), var(--surface) 3px, var(--field-border) 3px, var(--field-border) 5px);
+}
+
+.journal-entry .entry-date {
+  text-align: left;
+}
+
+.warning {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--support);
+  border-radius: 0.5rem;
+  background: var(--surface-2);
 }
 
 /* Look back */
@@ -1320,6 +1504,18 @@ button.calendar-day:hover {
 
 .dialog::backdrop {
   background: rgb(0 0 0 / 55%);
+}
+
+/* The same as for people whose device asks for less motion, below. */
+:root[data-motion-choice="reduce"] *,
+:root[data-motion-choice="reduce"] *::before,
+:root[data-motion-choice="reduce"] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+}
+
+:root[data-motion-choice="reduce"] .breath-circle {
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -41,6 +41,7 @@
     <section class="hero" aria-labelledby="page-title">
       <h1 id="page-title">Heal</h1>
       <p class="lead">Small, steady steps to make the world a better place: for you, for the people around you, and for everyone.</p>
+      <p><a class="button secondary" href="you.html#calm">Need a moment? Calm down now</a></p>
     </section>
 
     <section class="panel" aria-labelledby="today-heading">
@@ -49,12 +50,19 @@
       <ul class="today-grid" id="today-grid"></ul>
     </section>
 
+    <section class="panel" id="programmes" aria-labelledby="programmes-heading">
+      <h2 id="programmes-heading" tabindex="-1">Build a gentle routine</h2>
+      <p>A small thing a day, if you'd like one. Missed days don't count against you. A <a href="you.html#reminder">daily reminder</a> can help.</p>
+      <ul class="today-grid" id="programme-list"></ul>
+      <p class="status" role="status" id="programme-status"></p>
+    </section>
+
     <section aria-labelledby="sets-heading">
       <h2 id="sets-heading">Where to start</h2>
       <ul class="cards">
         <li class="card">
           <h3><a href="you.html">For you</a></h3>
-          <p>Check in with how you feel, take a moment to breathe, ground yourself or listen to soothing sounds, and notice the good things. Healing the world starts with looking after yourself.</p>
+          <p>Check in with how you feel, take a moment to breathe, ground yourself, follow a guided session or listen to soothing sounds, and notice the good things. Healing the world starts with looking after yourself.</p>
         </li>
         <li class="card">
           <h3><a href="together.html">For each other</a></h3>
@@ -66,7 +74,7 @@
         </li>
         <li class="card">
           <h3><a href="impact.html">Your impact</a></h3>
-          <p>See what your small steps add up to and how your mood changes over time, and stay in control of your data.</p>
+          <p>See what your small steps add up to and how your mood and sleep change over time, search your journal, and stay in control of your data.</p>
         </li>
       </ul>
     </section>
@@ -74,6 +82,35 @@
     <section class="panel note" aria-labelledby="privacy-heading">
       <h2 id="privacy-heading">Private by design</h2>
       <p>Nothing you enter leaves your device. There are no accounts, no analytics and no tracking: Heal keeps everything in this browser. You can export or delete your data at any time from <a href="impact.html#your-data">Your impact</a>.</p>
+    </section>
+
+    <section class="panel" id="display" aria-labelledby="display-heading">
+      <h2 id="display-heading">Make Heal comfortable</h2>
+      <p>These apply on every page, in this browser.</p>
+      <div class="filters">
+        <div class="field">
+          <label for="display-text">Text size</label>
+          <select id="display-text" data-display="textSize">
+            <option value="normal">Normal</option>
+            <option value="large">Large</option>
+            <option value="larger">Larger</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="display-motion">Movement</label>
+          <select id="display-motion" data-display="motion">
+            <option value="system">Same as my device</option>
+            <option value="reduce">Less movement</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="display-contrast">Contrast</label>
+          <select id="display-contrast" data-display="contrast">
+            <option value="system">Same as my device</option>
+            <option value="more">More contrast</option>
+          </select>
+        </div>
+      </div>
     </section>
 
     <section class="panel" id="install" aria-labelledby="install-heading">

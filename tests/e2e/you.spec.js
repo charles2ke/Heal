@@ -255,7 +255,7 @@ test.describe('breathing', () => {
     const phase = page.locator('#breath-phase');
     await expect(phase).toHaveText("Press Start when you're ready.");
 
-    await page.getByRole('button', { name: 'Start' }).click();
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(phase).toHaveText('Breathe in');
     await expect(page.locator('#breath-count')).toHaveText('4');
     await expect(page.getByLabel('Pattern')).toBeDisabled();
@@ -268,7 +268,7 @@ test.describe('breathing', () => {
     await expect(phase).toHaveText('Breathe in');
     await expect(page.locator('#breath-cycles')).toHaveText('Rounds completed: 1');
 
-    await page.getByRole('button', { name: 'Stop' }).click();
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
     await expect(phase).toHaveText('Well done. Press Start whenever you need another moment.');
     await expect(page.getByLabel('Pattern')).toBeEnabled();
   });
@@ -280,7 +280,7 @@ test.describe('breathing', () => {
     await page.getByLabel('Pattern').selectOption({ label: 'Even breathing (5-5)' });
     await expect(description).toHaveText('Breathe in for 5 seconds and out for 5, about six breaths a minute, with no holds.');
 
-    await page.getByRole('button', { name: 'Start' }).click();
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(page.locator('#breath-phase')).toHaveText('Breathe in');
     await expect(page.locator('#breath-count')).toHaveText('5');
     await page.clock.runFor(5_000);
@@ -296,7 +296,7 @@ test.describe('breathing', () => {
     const length = page.getByLabel('Length');
     const rounds = page.locator('#breath-cycles');
     await length.selectOption({ label: 'About 1 minute' });
-    await page.getByRole('button', { name: 'Start' }).click();
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(rounds).toHaveText('Round 1 of 4');
     await expect(length).toBeDisabled();
 
@@ -304,18 +304,18 @@ test.describe('breathing', () => {
     await expect(rounds).toHaveText('Round 2 of 4');
     await page.clock.runFor(47_000);
     await expect(rounds).toHaveText('Round 4 of 4');
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     await page.clock.runFor(1_000);
     await expect(page.locator('#breath-phase')).toHaveText('Session complete. Well done.');
     await expect(rounds).toHaveText('Rounds completed: 4');
-    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
     await expect(length).toBeEnabled();
   });
 
   test('supports 4-7-8 breathing', async ({ page }) => {
     await openPaused(page);
     await page.getByLabel('Pattern').selectOption('relax');
-    await page.getByRole('button', { name: 'Start' }).click();
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
     await page.clock.runFor(4_000);
     await expect(page.locator('#breath-phase')).toHaveText('Hold');
     await expect(page.locator('#breath-count')).toHaveText('7');
@@ -458,7 +458,7 @@ test.describe('soothing sounds', () => {
       await page.clock.install({ time: new Date(`${TODAY}T22:00:00Z`) });
       await page.goto('/you.html');
       const status = page.locator('#sound-status');
-      const wind = page.getByRole('button', { name: 'Wind' });
+      const wind = page.getByRole('button', { name: 'Wind', exact: true });
       await page.getByLabel('Stop after').selectOption({ label: '15 minutes' });
       await wind.click();
       await expect(status).toHaveText('Playing Wind. It will stop after 15 minutes.');

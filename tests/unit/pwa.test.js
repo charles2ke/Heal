@@ -19,9 +19,10 @@ class FakeRequest {
 }
 
 // Runs sw.js with stand-ins for the service worker APIs it uses.
-function loadServiceWorker({ fetch = async () => 'from the network', saved = {} } = {}) {
+function loadServiceWorker({ fetch = async () => 'from the network', saved = {}, windows = [] } = {}) {
   const listeners = {};
   const calls = [];
+  const opened = [];
   const stores = new Map(Object.entries(saved).map(([name, entries]) => [name, new Map(Object.entries(entries))]));
   const withoutSearch = (url) => url.split('?')[0];
   const cacheFor = (name) => {
@@ -44,7 +45,11 @@ function loadServiceWorker({ fetch = async () => 'from the network', saved = {} 
     location: new URL(`${SITE}sw.js`),
     addEventListener: (type, listener) => (listeners[type] = listener),
     skipWaiting: async () => calls.push('skipWaiting'),
-    clients: { claim: async () => calls.push('claim') },
+    clients: {
+      claim: async () => calls.push('claim'),
+      matchAll: async () => windows,
+      openWindow: async (url) => opened.push(url),
+    },
   };
   const caches = {
     open: async (name) => cacheFor(name),
@@ -66,7 +71,15 @@ function loadServiceWorker({ fetch = async () => 'from the network', saved = {} 
     listeners.fetch({ request: new FakeRequest(new URL(path, SITE).href, { method }), respondWith: (promise) => (response = promise) });
     return response;
   };
-  return { VERSION, ASSETS: [...ASSETS], stores, calls, lifecycle, request };
+  const notificationClick = async () => {
+    let work;
+    listeners.notificationclick({
+      notification: { close: () => calls.push('notification closed') },
+      waitUntil: (promise) => (work = promise),
+    });
+    await work;
+  };
+  return { VERSION, ASSETS: [...ASSETS], stores, calls, opened, lifecycle, notificationClick, request };
 }
 
 test('sw.js saves every page, the manifest and everything under assets/', () => {
@@ -155,6 +168,28 @@ test('other sites and changes are left to the browser', () => {
   const worker = loadServiceWorker();
   assert.equal(worker.request('https://example.com/heal/index.html'), undefined);
   assert.equal(worker.request('index.html', 'POST'), undefined);
+});
+
+test('a reminder opens its target without navigating away from an open page draft', async () => {
+  let navigated = false;
+  const openPage = {
+    url: `${SITE}impact.html`,
+    navigate: async () => { navigated = true; },
+  };
+  const worker = loadServiceWorker({ windows: [openPage] });
+  await worker.notificationClick();
+  assert.equal(navigated, false);
+  assert.deepEqual(worker.opened, [`${SITE}you.html#checkin`]);
+  assert.ok(worker.calls.includes('notification closed'));
+});
+
+test('a reminder focuses an already-open check-in instead of opening another copy', async () => {
+  let focused = 0;
+  const checkin = { url: `${SITE}you.html#checkin`, focus: async () => { focused += 1; } };
+  const worker = loadServiceWorker({ windows: [checkin] });
+  await worker.notificationClick();
+  assert.equal(focused, 1);
+  assert.deepEqual(worker.opened, []);
 });
 
 test('the manifest describes an installable app that opens on the home page', () => {

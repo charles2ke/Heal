@@ -36,10 +36,12 @@ Heal turns that mission into small, steady, private actions, in four feature set
 
 | Feature set | Page | What you can do |
 |---|---|---|
-| **[For you](https://charles2ke.github.io/heal/you.html)** | `you.html` | Check in with your mood each day (or fill in a day you missed this week) and note three good things. Follow a guided breathing exercise, with four patterns and an optional timer, or ground yourself with the 5-4-3-2-1 exercise, one sense at a time. Play soothing sounds (rain, ocean waves, wind or a gentle hum), made in your browser so they work offline, with a volume control and a sleep timer. Low days point you to free support. |
+| **[For you](https://charles2ke.github.io/heal/you.html)** | `you.html` | Check in with your mood each day (or fill in a day you missed this week) and note three good things, with how you slept if you like. After a low check-in, Heal suggests something small to try, says why, and lets you hide it. Take a short guided session, including a one-tap calm-down and a bedtime wind-down. Follow a guided breathing exercise, with four patterns and an optional timer, or ground yourself with the 5-4-3-2-1 exercise, one sense at a time. Play soothing sounds (rain, ocean waves, wind or a gentle hum), made in your browser so they work offline, with a volume control and a sleep timer. Set an optional daily reminder. Low days point you to free support, for the country you choose. |
 | **[For each other](https://charles2ke.github.io/heal/together.html)** | `together.html` | Get an act-of-kindness idea each day and share it with a friend, log your own kind acts and keep a streak going. |
 | **[For everyone](https://charles2ke.github.io/heal/world.html)** | `world.html` | Browse practical actions for the 17 UN Global Goals, search and filter them, pledge the ones you'll do or make a pledge in your own words, and mark them done. |
-| **[Your impact](https://charles2ke.github.io/heal/impact.html)** | `impact.html` | See what your small steps add up to, with your streaks, and how your mood has changed over the last 30 days, including how it compares on days you're kind or note good things. Look back at any day or month on a calendar. Export your data or a spreadsheet copy, import a file to combine with or replace what's there, or delete it all. |
+| **[Your impact](https://charles2ke.github.io/heal/impact.html)** | `impact.html` | See what your small steps add up to, with your streaks, and how your mood has changed over the last 30 days, 90 days or 12 months, including how it compares on days you're kind, note good things or sleep well. See this month beside the last. Look back at any day or month on a calendar, or search everything you've written. Export your data, an encrypted backup or a spreadsheet copy, import a file to combine with or replace what's there, or delete it all. |
+
+The home page also has gentle programmes (7 days of kindness and 14 days of gratitude, where a missed day never sets you back) and options for text size, movement and contrast.
 
 <table>
   <tr>
@@ -88,6 +90,23 @@ Heal has no accounts, no analytics and no tracking. Everything stays in your bro
 
 Heal is a self-care companion, not a medical or crisis service. If you or someone else is in immediate danger, call your local emergency number.
 
+Averages and comparisons need at least 3 entries. With fewer, the trend, monthly comparison and sleep views say so instead of showing a number. They show what you recorded, not what caused it, and aren't medical advice.
+
+### Encrypted backups
+
+**Export my data** and the spreadsheet are plain files: anyone who opens them can read your moods, sleep and notes. **Export an encrypted backup** protects the same data with a passphrase of at least 12 characters, using the browser's own Web Crypto (AES-256-GCM, with a key made from the passphrase by PBKDF2-SHA-256 with 600,000 rounds). Heal never saves the passphrase, so if you forget it, nobody can open the backup.
+
+### Reminders
+
+Reminders are off until you turn them on, in **For you**, and are turned off in the same place. There are two kinds, each with a limit that comes from Heal having no server:
+
+- **Heal's own notification** never appears on a day you've already checked in, but only works while Heal is open, even in the background. Phones often pause apps in the background, so it may not appear there.
+- **A calendar file** adds a daily event to your own calendar app, which works whether or not Heal is open. Your calendar can't see your check-ins, so it reminds you every day, and you stop it by deleting the event there.
+
+### Support by country
+
+Heal never guesses where you are: you choose a country, and the choice stays in your browser. The list is in `assets/js/data/support.js`, and a scheduled workflow opens an issue every six months to ask for a review. For the current list, numbers were compared with published listings but **not yet checked on each helpline's own website**, and Heal says so beside them. Corrections are very welcome.
+
 ## Use it as an app, and offline
 
 Heal can be installed from the browser, on a phone or a computer: open [charles2ke.github.io/heal](https://charles2ke.github.io/heal/), then use the **Install Heal** button on the home page where the browser offers one, or **Install** / **Add to Home Screen** in the browser's menu. After your first visit, a service worker (`sw.js`) keeps a copy of Heal in the browser, so every page works offline; the home page says when it's ready. It only stores Heal's own pages, scripts and styles, and can't see your data.
@@ -96,7 +115,7 @@ On an iPhone or iPad, and for web apps added from Safari on a Mac, the installed
 
 ## Use it on more than one device
 
-Your data never leaves the device, so nothing syncs by itself. To bring two devices together, export your data on one and import it on the other, choosing **Combine with my data**. Heal keeps everything that's already there and adds what's new, without duplicates and within Heal's usual limits, such as three good things a day. If both devices have a check-in for the same day, the one already there is kept. The spreadsheet (CSV) export is for reading or charting, and can't be imported.
+Your data never leaves the device, so nothing syncs by itself. To bring two devices together, export your data on one and import it on the other, choosing **Combine with my data**. Heal keeps everything that's already there and adds what's new, without duplicates and within Heal's usual limits, such as three good things a day. If both devices have a check-in for the same day, the one already there is kept, and the same goes for a night's sleep. Your settings there are kept too, and the file only fills in ones you haven't changed: your country, display options and any programmes you haven't started. Combining never turns a reminder on. **Replace my data** takes everything from the file, settings included. The spreadsheet (CSV) export is for reading or charting, and can't be imported.
 
 ## Run it locally
 

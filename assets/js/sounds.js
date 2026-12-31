@@ -131,15 +131,20 @@ export class SoundPlayer {
     if (this.master) this.master.gain.setTargetAtTime(gain, this.context.currentTime, 0.05);
   }
 
-  play(sound) {
+  // Browsers only allow sound after a click or key press. Calling this from one
+  // lets a sound start later by itself, such as at the end of a guided session.
+  prepare() {
     if (!this.context) {
       this.context = new this.AudioContextClass();
       this.master = this.context.createGain();
       this.master.gain.value = this.volume;
       this.master.connect(this.context.destination);
     }
-    // Browsers only allow sound after a click or key press, which this follows.
     if (this.context.state === 'suspended') this.context.resume().catch(() => {});
+  }
+
+  play(sound) {
+    this.prepare();
     this.stop();
     const { context } = this;
     const now = context.currentTime;

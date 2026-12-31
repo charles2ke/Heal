@@ -92,7 +92,7 @@ test('exports your data as a file that imports again', async ({ page }) => {
   await expect(page.locator('#data-status')).toHaveText('Exported 15 entries.');
 
   const exported = JSON.parse(await readFile(await download.path(), 'utf8'));
-  expect(exported).toMatchObject({ app: 'heal', version: 1 });
+  expect(exported).toMatchObject({ app: 'heal', version: 2 });
   expect(exported.data.pledges).toHaveLength(3);
 
   page.once('dialog', (dialog) => dialog.accept());
@@ -206,16 +206,28 @@ test('exports a spreadsheet copy', async ({ page }) => {
   await expect(page.locator('#data-status')).toHaveText('Exported 15 entries as a spreadsheet.');
 
   const lines = (await readFile(await download.path(), 'utf8')).split('\r\n');
-  expect(lines[0]).toBe('\uFEFFDate,Type,Mood,Mood label,Text,Goal,Done on');
+  expect(lines[0]).toBe('\uFEFFDate,Type,Mood,Mood label,Text,Goal,Done on,Sleep quality,Hours slept');
   expect(lines).toHaveLength(17);
   expect(lines.at(-1)).toBe('');
-  expect(lines).toContain('2026-03-05,Check-in,4,Good,Good walk at lunch,,');
-  expect(lines).toContain('2026-03-05,Pledge,,,Join a local tree-planting or rewilding day.,13: Climate Action,2026-03-09');
-  expect(lines).toContain('2026-03-08,Pledge,,,"Mentor, tutor or read with a young person.",4: Quality Education,');
-  expect(lines).toContain('2026-03-10,Act of kindness,,,Called my grandad,,');
+  expect(lines).toContain('2026-03-05,Check-in,4,Good,Good walk at lunch,,,,');
+  expect(lines).toContain('2026-03-05,Pledge,,,Join a local tree-planting or rewilding day.,13: Climate Action,2026-03-09,,');
+  expect(lines).toContain('2026-03-08,Pledge,,,"Mentor, tutor or read with a young person.",4: Quality Education,,,');
+  expect(lines).toContain('2026-03-10,Act of kindness,,,Called my grandad,,,,');
 });
 
 test.describe('look back', () => {
+  test('summarizes months containing only sleep', async ({ page }) => {
+    await seed(page, { sleep: [
+      { date: TODAY, quality: 4, hours: 8 },
+      { date: daysAgo(1), quality: null, hours: 7 },
+      { date: '2026-02-20', quality: 3, hours: null },
+    ] });
+    await page.goto('/impact.html');
+    await expect(page.locator('#month-summary')).toHaveText('In March 2026 you noted sleep on 2 nights.');
+    await page.getByRole('button', { name: 'Previous month' }).click();
+    await expect(page.locator('#month-summary')).toHaveText('In February 2026 you noted sleep on 1 night.');
+  });
+
   test('shows everything from a chosen day', async ({ page }) => {
     await seed(page, demoData());
     await page.goto('/impact.html');

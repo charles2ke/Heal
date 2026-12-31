@@ -1,6 +1,13 @@
+import { KINDNESS_IDEAS } from '../data/kindness-ideas.js';
 import { addDays, dayLabel, formatDay, formatLongDay, lastNDays } from '../dates.js';
+import { ideaIndexForDay } from '../kindness.js';
+import { setupReminder } from '../reminder-panel.js';
+import { createSessionPlayer } from '../session-dialog.js';
+import { SESSIONS, sessionFor, sessionLength } from '../sessions.js';
+import { SLEEP_QUALITIES, parseHours, setSleep, sleepFor } from '../sleep.js';
 import { SOUNDS, SoundPlayer, soundFor, volumeGain } from '../sounds.js';
 import { LIMITS } from '../store.js';
+import { setupSupport } from '../support-panel.js';
 import { announce, el, hiddenText, startPage } from '../ui.js';
 import {
   BREATHING_PATTERNS,
@@ -22,9 +29,16 @@ const checkinForm = document.getElementById('checkin-form');
 const daySelect = document.getElementById('checkin-day');
 const legend = document.getElementById('checkin-legend');
 const noteInput = document.getElementById('checkin-note');
+const sleepLegend = document.getElementById('sleep-legend');
+const sleepQuality = document.getElementById('sleep-quality');
+const sleepHours = document.getElementById('sleep-hours');
 const checkinSubmit = document.getElementById('checkin-submit');
 const checkinStatus = document.getElementById('checkin-status');
 const nudge = document.getElementById('support-nudge');
+const suggestion = document.getElementById('suggestion');
+const suggestionText = document.getElementById('suggestion-text');
+const suggestionLinks = document.getElementById('suggestion-links');
+const suggestionRule = document.getElementById('suggestion-rule');
 const weekList = document.getElementById('mood-week');
 
 const gratitudeForm = document.getElementById('gratitude-form');
@@ -52,6 +66,8 @@ const groundSupport = document.getElementById('ground-support');
 const groundBack = document.getElementById('ground-back');
 const groundNext = document.getElementById('ground-next');
 
+sleepQuality.append(...SLEEP_QUALITIES.map(({ value, label }) => el('option', { attrs: { value }, text: label })));
+
 const moodInputs = [...checkinForm.querySelectorAll('input[name="mood"]')];
 
 // The day being checked in for, the day the list of days to choose from was
@@ -61,6 +77,8 @@ let checkinDate = null;
 let choicesDate = null;
 let formDate = null;
 let formEdited = false;
+let sleepEdited = false;
+let sleepRevision = 0;
 
 // When the day changes, "Today" moves on to the new day and starts blank. An
 // earlier day stays chosen while it's still in the list, and so does a day with
@@ -78,14 +96,26 @@ function fillCheckinForm(data, date) {
   const checkin = checkinFor(data, date);
   for (const input of moodInputs) input.checked = Number(input.value) === checkin?.mood;
   noteInput.value = checkin?.note ?? '';
+  const night = sleepFor(data, date);
+  sleepQuality.value = String(night?.quality ?? '');
+  sleepHours.value = String(night?.hours ?? '');
   formDate = date;
   formEdited = false;
+  sleepEdited = false;
+  sleepRevision += 1;
 }
 
 function feelingQuestion(date, today) {
   if (date === today) return 'How are you feeling today?';
   if (date === addDays(today, -1)) return 'How did you feel yesterday?';
   return `How did you feel on ${formatLongDay(date)}?`;
+}
+
+function sleepQuestion(date, today) {
+  if (date === today) return 'How did you sleep last night?';
+  // The night that ended yesterday morning.
+  if (date === addDays(today, -1)) return 'How did you sleep the night before last?';
+  return `How did you sleep the night before ${formatLongDay(date)}?`;
 }
 
 // For the middle of a sentence: "yesterday" or "Sunday 8 March".
@@ -108,6 +138,24 @@ function renderWeek(data, today) {
       );
     }),
   );
+}
+
+// One fixed rule, shown with the suggestion: a low check-in today suggests
+// something short to do. Nothing else about you is looked at.
+function renderSuggestion(data, today) {
+  const mood = checkinFor(data, today)?.mood;
+  const show = mood <= LOW_MOOD && checkinDate === today && data.settings.suggestionHiddenOn !== today;
+  suggestion.hidden = !show;
+  if (!show) return;
+  const link = (href, text) => el('a', { attrs: { href }, text });
+  if (mood === 1) {
+    suggestionText.textContent = 'Something small that might help right now:';
+    suggestionLinks.replaceChildren(link('#calm', 'Take two minutes to calm down'), link('#ground', 'Ground yourself'));
+  } else {
+    suggestionText.textContent = `Something small you could try: a few slow breaths, or a little kindness. ${KINDNESS_IDEAS[ideaIndexForDay(today)].text}`;
+    suggestionLinks.replaceChildren(link('#breathe', 'Breathe'), link('together.html', "See today's act of kindness"));
+  }
+  suggestionRule.textContent = `Why this? You checked in as “${moodFor(mood).label}” today, and Heal always suggests this after that answer. It's a fixed rule in this browser, and isn't medical advice.`;
 }
 
 function renderGratitude(data, today) {
@@ -140,16 +188,26 @@ function render(store, today) {
   if (formDate !== checkinDate) fillCheckinForm(data, checkinDate);
   const checkin = checkinFor(data, checkinDate);
   legend.textContent = feelingQuestion(checkinDate, today);
+  sleepLegend.textContent = sleepQuestion(checkinDate, today);
   checkinSubmit.textContent = checkin ? 'Update check-in' : 'Save check-in';
   nudge.hidden = !(checkin && checkin.mood <= LOW_MOOD);
+  renderSuggestion(data, today);
   renderWeek(data, today);
   renderGratitude(data, today);
+  reminder.render(data);
+  support.render(data);
 }
 
+const reminder = setupReminder(() => page);
+const support = setupSupport(() => page);
 const page = startPage(render);
 
 checkinForm.addEventListener('input', (event) => {
   if (event.target !== daySelect) formEdited = true;
+  if (event.target === sleepQuality || event.target === sleepHours) {
+    sleepEdited = true;
+    sleepRevision += 1;
+  }
 });
 
 daySelect.addEventListener('change', () => {
@@ -166,6 +224,13 @@ checkinForm.addEventListener('submit', async (event) => {
     moodInputs[0].focus();
     return;
   }
+  const hours = sleepHours.validity.badInput ? NaN : parseHours(sleepHours.value);
+  if (Number.isNaN(hours)) {
+    announce(checkinStatus, 'Enter the hours you slept as a number from 0 to 24, to the nearest half hour, or leave it blank.');
+    sleepHours.focus();
+    return;
+  }
+  const quality = sleepQuality.value ? Number(sleepQuality.value) : null;
   const today = page.today();
   const date = checkinDate;
   const note = noteInput.value;
@@ -177,13 +242,27 @@ checkinForm.addEventListener('submit', async (event) => {
     return;
   }
   const existed = Boolean(checkinFor(page.store.data, date));
-  const saved = await page.update((data) => setCheckin(data, { date, mood: Number(selected.value), note }));
+  const saveSleep = sleepEdited;
+  const submittedSleepRevision = sleepRevision;
+  const saved = await page.update((data) => {
+    const updated = setCheckin(data, { date, mood: Number(selected.value), note });
+    // An untouched sleep form may be older than a night saved in another tab.
+    return saveSleep ? setSleep(updated, { date, quality, hours }) : updated;
+  });
+  if (sleepRevision === submittedSleepRevision) sleepEdited = false;
   formEdited = false;
   if (!saved) announce(checkinStatus, "Check-in noted, but this browser can't save it.");
   else if (date !== today) {
     const day = inSentence(date, today);
     announce(checkinStatus, existed ? `Check-in for ${day} updated.` : `Check-in saved for ${day}.`);
   } else announce(checkinStatus, existed ? 'Check-in updated.' : 'Check-in saved. Thank you for taking a moment for yourself.');
+});
+
+document.getElementById('suggestion-hide').addEventListener('click', async () => {
+  const today = page.today();
+  await page.update((data) => ({ ...data, settings: { ...data.settings, suggestionHiddenOn: today } }));
+  announce(checkinStatus, 'Suggestions hidden for today.');
+  checkinSubmit.focus();
 });
 
 async function removeEntry(id) {
@@ -425,4 +504,88 @@ soundVolume.addEventListener('input', () => player.setVolume(volumeGain(soundVol
 soundTimer.addEventListener('change', () => {
   setSoundTimer();
   if (player.playing) announce(soundStatus, `Playing ${player.playing.label}.${timerText(Number(soundTimer.value))}`);
+});
+
+// Guided sessions. Like the rest of these, nothing is saved.
+const sessions = createSessionPlayer();
+const sessionList = document.getElementById('session-list');
+
+// Calming down and winding down have their own places on the page.
+sessionList.replaceChildren(
+  ...SESSIONS.filter(({ id }) => id !== 'calm' && id !== 'wind-down').map((session) =>
+    el(
+      'li',
+      {},
+      el(
+        'button',
+        {
+          className: 'sound-button session-button',
+          attrs: { type: 'button', 'aria-describedby': `session-${session.id}-description` },
+          on: { click: () => sessions.start(session) },
+        },
+        el('span', { className: 'sound-label', text: session.title }),
+        el('span', { className: 'sound-description', attrs: { id: `session-${session.id}-description` }, text: `${session.description} ${sessionLength(session)}.` }),
+      ),
+    ),
+  ),
+);
+
+document.querySelector('[data-session="calm"]').addEventListener('click', () => sessions.start(sessionFor('calm')));
+
+// A link or app shortcut to #calm starts it straight away. The address is tidied
+// so that reloading the page doesn't start it again.
+function startFromAddress() {
+  if (location.hash !== '#calm') return;
+  history.replaceState(null, '', location.pathname + location.search);
+  sessions.start(sessionFor('calm'));
+}
+globalThis.addEventListener('hashchange', startFromAddress);
+startFromAddress();
+
+const windDownSound = document.getElementById('wind-down-sound');
+const windDownTimer = document.getElementById('wind-down-timer');
+windDownSound.replaceChildren(
+  ...SOUNDS.map((sound) => el('option', { attrs: { value: sound.id }, text: sound.label })),
+  el('option', { attrs: { value: '' }, text: 'Nothing' }),
+);
+if (!player.supported) {
+  windDownSound.value = '';
+  windDownSound.disabled = true;
+  windDownTimer.disabled = true;
+}
+
+document.getElementById('wind-down-start').addEventListener('click', () => {
+  const sound = soundFor(windDownSound.value);
+  let soundUnavailable = false;
+  let notice = '';
+  if (sound) {
+    const previousContext = player.context;
+    try {
+      player.prepare();
+    } catch {
+      soundUnavailable = true;
+      notice = "Sorry, this browser couldn't prepare the sound. Your wind-down session will continue without it.";
+      if (!previousContext && player.context) {
+        const context = player.context;
+        player.context = null;
+        player.master = null;
+        try {
+          context.close?.()?.catch(() => {});
+        } catch {
+          // The session can continue even if the audio context cannot be closed.
+        }
+      }
+      announce(soundStatus, notice);
+    }
+  }
+  sessions.start(sessionFor('wind-down'), () => {
+    if (!sound) return 'Sleep well.';
+    if (soundUnavailable) return "Sleep well. Sorry, this browser couldn't play that sound.";
+    soundTimer.value = windDownTimer.value;
+    if (player.playing?.id === sound.id) setSoundTimer();
+    else toggleSound(sound.id);
+    return player.playing
+      ? `Sleep well. Playing ${sound.label}.${timerText(Number(windDownTimer.value))}`
+      : "Sleep well. Sorry, this browser couldn't play that sound.";
+  }, notice);
 });
