@@ -171,7 +171,7 @@ GitHub Pages publishes Heal from the `main` branch, at [charles2ke.github.io/hea
 | Dependency updates | Dependabot (`.github/dependabot.yml`) checks npm packages and GitHub Actions weekly and opens update pull requests. Actions in CI are pinned to commit SHAs. npm packages (`@playwright/test`, `eslint`) are development-only; nothing from npm is shipped to the site. |
 | Code scanning | GitHub's default CodeQL setup runs on the repository. Its alerts couldn't be read for this checklist, so no claim is made that there are none; maintainers should check the Security tab. |
 | Vulnerability reports | See [SECURITY.md](SECURITY.md). |
-| Releases and changelog | No release has been tagged yet; `main` is the live version and `package.json` is at `0.1.0`. Notable changes go under **Unreleased** in [CHANGELOG.md](CHANGELOG.md); see [Release a version](#release-a-version). |
+| Releases and changelog | `v1.0` is an existing release; its tagged `package.json` says `0.1.0`. `main` is the live version. Notable changes go under **Unreleased** in [CHANGELOG.md](CHANGELOG.md); see [Release a version](#release-a-version). |
 | Contributing | See [CONTRIBUTING.md](CONTRIBUTING.md). |
 | Monitoring, logging, alerting, backups | N/A: there's no server and Heal collects no telemetry. Users back up their own data with **Export**. |
 | Database, migrations, secrets rotation | N/A: no backend, database or secrets. |
@@ -183,17 +183,23 @@ GitHub Pages publishes Heal from the `main` branch, at [charles2ke.github.io/hea
 
 ### Release a version
 
-Releases are optional snapshots: the site always serves `main`. To cut one, using [semantic versioning](https://semver.org/) starting from `0.1.0`:
+Releases are optional snapshots: the site always serves `main`. The existing `v1.0` tag predates this process and does not match the `0.1.0` package version at that tag. Before choosing a new [semantic version](https://semver.org/), review existing tags and releases and choose an unused version that accounts for that history.
 
-1. On a branch, check the version in `package.json`. If it differs from the release version, set it with `npm version <version> --no-git-tag-version`. If it already matches, skip that command; for the first `0.1.0` release, no version change is needed.
+1. On a branch, check the version in `package.json`. If it differs from the chosen release version, set it with `npm version <version> --no-git-tag-version`. If it already matches, skip that command.
 2. In `CHANGELOG.md`, rename **Unreleased** to `[<version>] - YYYY-MM-DD` and add a new empty **Unreleased** section above it.
 3. Run `npm run sw:version` if any page, `manifest.webmanifest` or asset changed, open a pull request and merge it once CI passes.
-4. Identify the full commit SHA on `main` that merged the release changes, verify it includes the intended version and changelog, and use it in place of `<release-commit-sha>` below. Tag that commit explicitly (not whichever commit is currently checked out) and publish a GitHub release with the changelog entry:
+4. Identify the full commit SHA on `main` that merged the release changes, verify it includes the intended version and changelog, and use it in place of `<release-commit-sha>` below. Tag that commit explicitly (not whichever commit is currently checked out) and push the tag:
 
    ```sh
    git tag -a v<version> <release-commit-sha> -m "Heal <version>"
    git push origin v<version>
-   gh release create v<version> --title "Heal <version>" --notes-file <notes>
+   git ls-remote origin 'refs/tags/v<version>^{}'
+   ```
+
+   Confirm the returned commit SHA matches `<release-commit-sha>` before publishing. Then create the release from the existing remote tag, with the changelog entry:
+
+   ```sh
+   gh release create v<version> --verify-tag --title "Heal <version>" --notes-file <notes>
    ```
 
 Still to confirm in the repository and Pages settings (not verifiable from the code):

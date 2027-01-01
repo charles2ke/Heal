@@ -1,6 +1,6 @@
 # Changelog
 
-Notable changes to Heal are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Heal has no tagged releases yet: `main` is published continuously to [charles2ke.github.io/heal](https://charles2ke.github.io/heal/), so changes are listed under **Unreleased** until a version (starting at `0.1.0`, as in `package.json`) is tagged. See [Release a version](README.md#release-a-version).
+Notable changes to Heal are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `main` is published continuously to [charles2ke.github.io/heal](https://charles2ke.github.io/heal/). The existing `v1.0` release predates this changelog and its tagged `package.json` says `0.1.0`; later changes are listed under **Unreleased** until released. See [Release a version](README.md#release-a-version).
 
 ## Unreleased
 

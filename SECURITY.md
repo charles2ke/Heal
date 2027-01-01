@@ -4,7 +4,7 @@ Heal is a static, browser-only web app published with GitHub Pages. It has no ap
 
 ## Supported versions
 
-Heal has no numbered releases. Only the current `main` branch, as published at [charles2ke.github.io/heal](https://charles2ke.github.io/heal/), receives fixes. Older copies, such as one kept offline by the service worker, are updated when the browser next fetches the site.
+Only the current `main` branch, as published at [charles2ke.github.io/heal](https://charles2ke.github.io/heal/), receives fixes; tagged releases such as `v1.0` do not receive separate fixes. Older copies, such as one kept offline by the service worker, are updated when the browser next fetches the site.
 
 ## Reporting a vulnerability
 
