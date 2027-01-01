@@ -16,9 +16,11 @@ Notable changes to Heal are recorded here. The format follows [Keep a Changelog]
 - Contributor tools require Node.js 22.18 or later in the 22.x series, or Node.js 24 or later. Install dependencies and Chromium before generating icons or README screenshots, and reinstall Chromium after Playwright updates.
 - Contributor instructions cover manifest changes when regenerating the service worker and explain where fork pull requests can download test artifacts.
 
-### Already in Heal
+## [v1.0] - 2027-01-01
 
-This changelog starts after these features were built; see the commit history for detail.
+This release predates this changelog; see the release notes and commit history for detail.
+
+### Already in Heal
 
 - **For you:** daily mood check-in (including missed days this week), three good things, guided breathing, 5-4-3-2-1 grounding, and soothing sounds generated in the browser with a sleep timer.
 - **For each other:** a daily act-of-kindness idea to share, a kind-acts log and streak.
