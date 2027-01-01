@@ -1,0 +1,38 @@
+name: Support review
+
+# Helpline numbers change, so ask for a review every six months.
+on:
+  schedule:
+    - cron: '0 9 1 1,7 *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ask:
+    name: Open a review issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const title = 'Review the support helplines';
+            const { owner, repo } = context.repo;
+            const open = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: 'open', per_page: 100 });
+            if (open.some((issue) => issue.title === title)) {
+              core.info('A review is already open.');
+              return;
+            }
+            const body = [
+              'Heal points people to helplines, so the numbers need to be right. For each country in `assets/js/data/support.js`:',
+              '',
+              "- [ ] Check the phone number, link and language on the helpline's own website",
+              '- [ ] Check the emergency number on an official government website',
+              '- [ ] Check that https://findahelpline.com still works',
+              '- [ ] Update `LAST_REVIEWED`, and set `CHECKED_ON_OFFICIAL_SITES` to `true` only if every number was checked on its official site',
+              '- [ ] Run `npm run sw:version`',
+            ].join('\n');
+            await github.rest.issues.create({ owner, repo, title, body });

@@ -8,7 +8,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" data-scheme="light">
   <meta name="theme-color" content="#152226" media="(prefers-color-scheme: dark)" data-scheme="dark">
-  <meta name="description" content="Look after yourself: a daily check-in, a breathing exercise, a grounding exercise and three good things.">
+  <meta name="description" content="Look after yourself: a daily check-in, short guided sessions, a breathing exercise, a grounding exercise and three good things.">
   <title>For you · Heal</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -41,6 +41,14 @@
     <h1>For you</h1>
     <p class="lead">Healing the world starts with looking after yourself. Take a moment for you.</p>
 
+    <section class="panel calm" id="calm" aria-labelledby="calm-heading">
+      <div>
+        <h2 id="calm-heading">Feeling overwhelmed?</h2>
+        <p>Take two minutes to slow down, one small step at a time.</p>
+      </div>
+      <button type="button" class="button" data-session="calm">Calm down now</button>
+    </section>
+
     <section class="panel" id="checkin" aria-labelledby="checkin-heading">
       <h2 id="checkin-heading">Daily check-in</h2>
       <form id="checkin-form" novalidate>
@@ -64,15 +72,41 @@
         <label for="checkin-note">Anything on your mind? <span class="muted">(optional)</span></label>
         <textarea id="checkin-note" name="note" rows="3" maxlength="280" aria-describedby="note-hint"></textarea>
         <p class="hint" id="note-hint">Up to 280 characters. Only you can see this.</p>
+        <fieldset class="sleep-fields">
+          <legend><span id="sleep-legend">How did you sleep last night?</span> <span class="muted">(optional)</span></legend>
+          <div class="breathe-controls">
+            <div class="breathe-field">
+              <label for="sleep-quality">Sleep quality</label>
+              <select id="sleep-quality"><option value="">Not saying</option></select>
+            </div>
+            <div class="breathe-field">
+              <label for="sleep-hours">Hours slept</label>
+              <input type="number" id="sleep-hours" min="0" max="24" step="0.5" inputmode="decimal" aria-describedby="sleep-hint">
+            </div>
+          </div>
+          <p class="hint" id="sleep-hint">A rough guess is fine, to the nearest half hour.</p>
+        </fieldset>
         <button type="submit" class="button" id="checkin-submit">Save check-in</button>
         <p class="status" role="status" id="checkin-status"></p>
       </form>
       <div class="nudge" id="support-nudge" hidden>
         <p>Thank you for being honest with yourself. If things feel heavy, you don't have to carry them alone: talking to someone you trust can help, and <a href="#support">free, confidential support</a> is available.</p>
       </div>
+      <div class="nudge" id="suggestion" hidden>
+        <p id="suggestion-text"></p>
+        <div class="button-row suggestion-links" id="suggestion-links"></div>
+        <p class="hint" id="suggestion-rule"></p>
+        <button type="button" class="link-button" id="suggestion-hide">Hide suggestions for today</button>
+      </div>
       <h3 id="week-heading">Your last 7 days</h3>
       <ol class="week" id="mood-week" aria-labelledby="week-heading"></ol>
       <p class="more-link"><a href="impact.html#look-back">Look back at earlier days</a></p>
+    </section>
+
+    <section class="panel" id="sessions" aria-labelledby="sessions-heading">
+      <h2 id="sessions-heading">Guided sessions</h2>
+      <p>A few minutes, with one gentle prompt at a time to read or listen to. Skip ahead, pause or stop whenever you like.</p>
+      <ul class="sound-list" id="session-list"></ul>
     </section>
 
     <section class="panel" id="breathe" aria-labelledby="breathe-heading">
@@ -123,6 +157,26 @@
       </div>
     </section>
 
+    <section class="panel" id="wind-down" aria-labelledby="wind-down-heading">
+      <h2 id="wind-down-heading">Wind down for sleep</h2>
+      <p>Relax your body from your feet to your face, about 5 minutes, and then drift off to a soothing sound.</p>
+      <div class="breathe-controls">
+        <div class="breathe-field">
+          <label for="wind-down-sound">Then play</label>
+          <select id="wind-down-sound"></select>
+        </div>
+        <div class="breathe-field">
+          <label for="wind-down-timer">for</label>
+          <select id="wind-down-timer">
+            <option value="15">15 minutes</option>
+            <option value="30" selected>30 minutes</option>
+            <option value="60">1 hour</option>
+          </select>
+        </div>
+        <button type="button" class="button" id="wind-down-start">Wind down</button>
+      </div>
+    </section>
+
     <section class="panel" id="sounds" aria-labelledby="sounds-heading">
       <h2 id="sounds-heading">Soothing sounds</h2>
       <p>Play a calming sound to help you relax, focus or fall asleep. Choose a sound to play it, and choose it again to stop.</p>
@@ -162,13 +216,50 @@
       <p class="muted" id="gratitude-empty">Nothing yet today.</p>
     </section>
 
+    <section class="panel" id="reminder" aria-labelledby="reminder-heading">
+      <h2 id="reminder-heading">Daily reminder</h2>
+      <p>Off unless you turn it on, and never sent on a day you've already checked in.</p>
+      <div class="breathe-controls">
+        <div class="breathe-field">
+          <label for="reminder-time">Remind me at</label>
+          <input type="time" id="reminder-time" value="19:00" required>
+        </div>
+        <button type="button" class="button" id="reminder-toggle">Turn on reminders</button>
+      </div>
+      <p class="hint"><strong>This only works while Heal is open</strong>, even if it's in the background. Heal has no server to wake it up, because that would mean sending something about you. Phones often pause apps in the background, so a calendar reminder is more dependable there.</p>
+      <p class="hint" id="reminder-state"></p>
+      <p class="status" role="status" id="reminder-status"></p>
+      <h3>Use your calendar instead</h3>
+      <p>Add a daily event with an alert to your own calendar app. Your calendar can't see your check-ins, so it reminds you every day. To stop it, delete the event there.</p>
+      <button type="button" class="button secondary" id="reminder-calendar">Download a calendar file</button>
+    </section>
+
     <section class="panel support" id="support" aria-labelledby="support-heading">
       <h2 id="support-heading">Need support now?</h2>
       <p><strong>If you or someone else is in immediate danger, call your local emergency number now.</strong></p>
+      <div class="field support-country">
+        <label for="support-country">Show support for</label>
+        <select id="support-country"><option value="">Choose a country</option></select>
+      </div>
+      <div id="support-local"></div>
       <p>If you're struggling, you don't have to go through it alone. <a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer">Find a Helpline<span class="visually-hidden"> (opens in a new tab)</span></a> lists free, confidential helplines in many countries.</p>
+      <p class="hint" id="support-reviewed"></p>
       <p class="muted">Heal is a self-care companion. It isn't a medical or crisis service, and no one reads what you write here.</p>
     </section>
   </main>
+
+  <dialog class="dialog session-dialog" id="session-dialog" aria-labelledby="session-title">
+    <h2 id="session-title"></h2>
+    <p class="session-text" id="session-text" aria-live="polite"></p>
+    <p class="muted" id="session-progress"></p>
+    <label class="check-label" id="session-speech-label" hidden><input type="checkbox" id="session-speech"> Read aloud, with a voice on this device</label>
+    <div class="button-row">
+      <button type="button" class="button" id="session-pause" autofocus>Pause</button>
+      <button type="button" class="button secondary" id="session-next">Next</button>
+      <button type="button" class="button secondary" id="session-close">Stop</button>
+    </div>
+    <p class="hint">Still struggling? <a href="#support" id="session-support">Free, confidential support</a> is available. Heal isn't a medical or crisis service.</p>
+  </dialog>
 
   <footer class="site-footer">
     <div class="wrap">

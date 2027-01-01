@@ -66,6 +66,16 @@ test.describe('offline', () => {
     await page.getByRole('button', { name: 'Save check-in' }).click();
     await expect(page.locator('#checkin-status')).toContainText('Check-in saved');
     expect((await savedData(page)).checkins).toHaveLength(1);
+
+    // Guided sessions and encryption need nothing from the network either.
+    await page.getByRole('button', { name: 'Calm down now' }).click();
+    await expect(page.locator('#session-text')).toContainText("You're here");
+    await page.goto('/impact.html');
+    await page.getByRole('button', { name: 'Export an encrypted backup' }).click();
+    for (const input of await page.locator('#encrypt-dialog input[type="password"]').all()) await input.fill('four quiet garden snails');
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Encrypt and download' }).click();
+    await downloading;
   });
 });
 

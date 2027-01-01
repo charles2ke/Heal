@@ -4,7 +4,7 @@
 //
 // `npm run sw:version` writes VERSION and ASSETS (see scripts/sw-version.js).
 
-const VERSION = '46ec107c24ba';
+const VERSION = '4413543f733b';
 const ASSETS = [
   'assets/css/styles.css',
   'assets/icon.svg',
@@ -12,22 +12,34 @@ const ASSETS = [
   'assets/icons/icon-192.png',
   'assets/icons/icon-512.png',
   'assets/icons/icon-maskable-512.png',
+  'assets/js/backup.js',
   'assets/js/data/goals.js',
   'assets/js/data/kindness-ideas.js',
+  'assets/js/data/support.js',
   'assets/js/dates.js',
+  'assets/js/display.js',
   'assets/js/history.js',
   'assets/js/impact.js',
+  'assets/js/journal.js',
   'assets/js/kindness.js',
   'assets/js/pages/home.js',
   'assets/js/pages/impact.js',
   'assets/js/pages/together.js',
   'assets/js/pages/world.js',
   'assets/js/pages/you.js',
+  'assets/js/programmes.js',
   'assets/js/pwa.js',
+  'assets/js/reminder-panel.js',
+  'assets/js/reminders.js',
+  'assets/js/session-dialog.js',
+  'assets/js/sessions.js',
+  'assets/js/sleep.js',
   'assets/js/sounds.js',
   'assets/js/store.js',
+  'assets/js/support-panel.js',
   'assets/js/theme-init.js',
   'assets/js/theme.js',
+  'assets/js/trends.js',
   'assets/js/ui.js',
   'assets/js/wellbeing.js',
   'assets/js/world.js',
@@ -77,5 +89,20 @@ self.addEventListener('fetch', (event) => {
       if (saved) return saved;
       throw error;
     }),
+  );
+});
+
+// Choosing a reminder opens the check-in without navigating away from an
+// existing page, which could contain an unsaved draft.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const page = new URL('you.html#checkin', self.location).href;
+      const windows = await self.clients.matchAll({ type: 'window' });
+      const open = windows.find((client) => client.url === page);
+      if (open) return open.focus();
+      return self.clients.openWindow(page);
+    })(),
   );
 });

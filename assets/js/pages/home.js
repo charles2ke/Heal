@@ -1,12 +1,18 @@
 import { KINDNESS_IDEAS } from '../data/kindness-ideas.js';
 import { formatDay } from '../dates.js';
+import { setDisplay } from '../display.js';
 import { hasDoneIdea, ideaIndexForDay } from '../kindness.js';
+import { PROGRAMMES, canShareProgramme, leaveProgramme, programmeProgress, programmeShare, startProgramme } from '../programmes.js';
 import { isStandalone, offlineReady } from '../pwa.js';
-import { announce, el, startPage } from '../ui.js';
+import { announce, canShare, el, hiddenText, plural, shareOrCopy, startPage } from '../ui.js';
 import { checkinFor, moodFor } from '../wellbeing.js';
 
 const dateLine = document.getElementById('today-date');
 const grid = document.getElementById('today-grid');
+const programmeList = document.getElementById('programme-list');
+const programmeHeading = document.getElementById('programmes-heading');
+const programmeStatus = document.getElementById('programme-status');
+const displaySelects = [...document.querySelectorAll('[data-display]')];
 
 function tile(title, body, link) {
   return el(
@@ -16,6 +22,54 @@ function tile(title, body, link) {
     ...body,
     el('a', { className: 'tile-link', attrs: { href: link.href }, text: link.text }),
   );
+}
+
+const SHARE_MESSAGES = {
+  shared: 'Shared. Thank you for spreading kindness.',
+  copied: 'Copied. Paste it into a message to a friend.',
+  failed: "This browser couldn't share or copy that.",
+};
+
+async function changeProgramme(change, message) {
+  const saved = await page.update(change);
+  // The button that was pressed has been replaced.
+  programmeHeading.focus();
+  announce(programmeStatus, saved ? message : "This browser can't save that.");
+}
+
+function programmeCard(data, programme, today) {
+  const progress = programmeProgress(data, programme, today);
+  const { title, days } = programme;
+  const button = (text, click, className = 'link-button') =>
+    el('button', { className, attrs: { type: 'button' }, on: { click } }, text, hiddenText(`: ${title}`));
+  const start = (text) => button(text, () => changeProgramme((saved) => startProgramme(saved, programme.id, page.today()), `${title} starts today.`), 'button secondary');
+  const leave = (text, message) => button(text, () => changeProgramme((saved) => leaveProgramme(saved, programme.id), message));
+  const share = async () => {
+    const result = await shareOrCopy(programmeShare(programme, progress, new URL('together.html', location.href).href));
+    if (result !== 'cancelled') announce(programmeStatus, SHARE_MESSAGES[result]);
+  };
+
+  const body = [el('h3', { text: title }), el('p', { text: programme.description })];
+  if (!progress) return el('li', { className: 'tile programme' }, ...body, start('Start'));
+  const remaining = progress.doneToday ? 'Done for today.' : 'Nothing for today yet.';
+  body.push(
+    el('progress', { attrs: { value: progress.done, max: days, 'aria-label': `${title}: ${progress.done} of ${days} days` } }),
+    el('p', {
+      className: progress.complete ? 'done' : undefined,
+      text: progress.complete ? `✓ All ${days} days done. Well done!` : `${progress.done} of ${plural(days, 'day', 'days')}. ${remaining}`,
+    }),
+  );
+  if (!progress.complete) body.push(el('a', { className: 'tile-link', attrs: { href: programme.link.href }, text: programme.link.text }));
+  body.push(
+    el(
+      'div',
+      { className: 'button-row' },
+      progress.complete ? start('Start again') : null,
+      canShareProgramme(programme) && progress.done > 0 ? button(canShare ? 'Share my progress' : 'Copy my progress', share) : null,
+      leave(progress.complete ? 'Clear' : 'Leave', progress.complete ? `${title} cleared.` : `You've left ${title}. Everything you noted is still saved.`),
+    ),
+  );
+  return el('li', { className: 'tile programme' }, ...body);
 }
 
 function render(store, today) {
@@ -51,6 +105,9 @@ function render(store, today) {
       data.pledges.length ? { href: 'world.html#my-pledges', text: 'See your pledges' } : { href: 'world.html', text: 'Make a pledge' },
     ),
   );
+
+  programmeList.replaceChildren(...PROGRAMMES.map((programme) => programmeCard(data, programme, today)));
+  for (const select of displaySelects) select.value = data.settings.display[select.dataset.display];
 }
 
 // Offers to install Heal where the browser allows it. Elsewhere, the hint
@@ -114,4 +171,12 @@ function setupInstall() {
 }
 
 setupInstall();
-startPage(render);
+const page = startPage(render);
+
+for (const select of displaySelects) {
+  select.addEventListener('change', () => {
+    const { display } = select.dataset;
+    const value = select.value;
+    page.update((data) => setDisplay(data, display, value));
+  });
+}

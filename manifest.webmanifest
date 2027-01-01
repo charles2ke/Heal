@@ -18,6 +18,7 @@
   ],
   "shortcuts": [
     { "name": "Check in", "url": "./you.html#checkin" },
+    { "name": "Calm down now", "url": "./you.html#calm" },
     { "name": "Breathe", "url": "./you.html#breathe" },
     { "name": "Look back", "url": "./impact.html#look-back" }
   ]

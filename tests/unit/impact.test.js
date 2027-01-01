@@ -8,6 +8,7 @@ import {
   exportFilename,
   exportPayload,
   hasAnyData,
+  hasAnythingSaved,
   mergeData,
   moodComparisons,
   moodTrend,
@@ -15,7 +16,8 @@ import {
   summarize,
   toCsv,
 } from '../../assets/js/impact.js';
-import { LIMITS, SCHEMA_VERSION, countEntries, emptyData, normalizeData } from '../../assets/js/store.js';
+import { LIMITS, SCHEMA_VERSION, countEntries, emptyData, normalizeData, setCountry } from '../../assets/js/store.js';
+import { setDisplay } from '../../assets/js/display.js';
 
 const sample = normalizeData({
   checkins: [
@@ -353,7 +355,7 @@ describe('combining data', () => {
 });
 
 describe('spreadsheet export', () => {
-  const HEADER = '\uFEFFDate,Type,Mood,Mood label,Text,Goal,Done on\r\n';
+  const HEADER = '\uFEFFDate,Type,Mood,Mood label,Text,Goal,Done on,Sleep quality,Hours slept\r\n';
 
   it('quotes cells that need it', () => {
     assert.equal(csvCell('tea'), 'tea');
@@ -374,9 +376,9 @@ describe('spreadsheet export', () => {
     assert.ok(csv.endsWith('\r\n'));
     const rows = csv.slice(HEADER.length).split('\r\n').slice(0, -1);
     assert.equal(rows.length, countEntries(sample));
-    assert.equal(rows[0], '2026-02-01,Good thing,,,snow,,');
-    assert.ok(rows.includes('2026-03-01,Pledge,,,trees,13: Climate Action,2026-03-05'));
-    assert.ok(rows.includes('2026-03-10,Check-in,5,Great,great day,,'));
+    assert.equal(rows[0], '2026-02-01,Good thing,,,snow,,,,');
+    assert.ok(rows.includes('2026-03-01,Pledge,,,trees,13: Climate Action,2026-03-05,,'));
+    assert.ok(rows.includes('2026-03-10,Check-in,5,Great,great day,,,,'));
     const dates = rows.map((row) => row.slice(0, 10));
     assert.deepEqual(dates, [...dates].sort());
   });
@@ -384,5 +386,140 @@ describe('spreadsheet export', () => {
   it('writes just the header when there is nothing saved', () => {
     assert.equal(toCsv(emptyData()), HEADER);
     assert.equal(csvFilename('2026-03-10'), 'heal-data-2026-03-10.csv');
+  });
+});
+
+describe('sleep and settings in exports', () => {
+  it('imports valid entries alongside JSON sleep hours that cannot be coerced', () => {
+    const result = parseImport(JSON.stringify({
+      app: 'heal',
+      version: 2,
+      data: {
+        checkins: [{ date: '2026-03-10', mood: 4, note: 'Keep this' }],
+        sleep: [{ date: '2026-03-10', hours: { toString: null } }],
+      },
+    }));
+    assert.equal(result.ok, true);
+    assert.equal(result.skipped, 1);
+    assert.equal(result.data.checkins[0].note, 'Keep this');
+    assert.deepEqual(result.data.sleep, []);
+  });
+
+  const night = (date, quality, hours) => ({ date, quality, hours });
+  const settings = (changes) => ({ ...emptyData().settings, ...changes });
+
+  it('round-trips both', () => {
+    const data = normalizeData({ sleep: [night('2026-03-10', 4, 7.5)], settings: { country: 'NZ', reminder: { enabled: true, time: '08:30' } } });
+    assert.deepEqual(parseImport(JSON.stringify(exportPayload(data))).data, data);
+  });
+
+  it("keeps this browser's nights, adding only new ones", () => {
+    const mine = normalizeData({ sleep: [night('2026-03-09', 4, 8), night('2026-03-10', 4, 8)] });
+    const theirs = normalizeData({ sleep: [night('2026-03-08', 2, null), night('2026-03-09', 4, 8), night('2026-03-10', 1, 3)] });
+    const { data, ...counts } = mergeData(mine, theirs);
+    assert.deepEqual(data.sleep, [night('2026-03-08', 2, null), night('2026-03-09', 4, 8), night('2026-03-10', 4, 8)]);
+    assert.deepEqual(counts, { added: 1, markedDone: 0, alreadyHere: 1, differentCheckins: 0, differentSleep: 1, overLimit: 0 });
+  });
+
+  it("keeps this browser's choices, fills the gaps, and never turns a reminder on", () => {
+    const mine = normalizeData({ settings: settings({ country: 'IE', programmes: [{ id: 'kindness-7', startedOn: '2026-03-05' }] }) });
+    const theirs = normalizeData({
+      settings: settings({
+        country: 'US',
+        reminder: { enabled: true, time: '08:00', shownOn: null },
+        display: { textSize: 'large', motion: 'system', contrast: 'more' },
+        programmes: [{ id: 'kindness-7', startedOn: '2026-01-01' }, { id: 'gratitude-14', startedOn: '2026-03-01' }],
+      }),
+    });
+    const merged = mergeData(mine, theirs).data.settings;
+    assert.equal(merged.country, 'IE');
+    assert.deepEqual(merged.reminder, mine.settings.reminder);
+    assert.deepEqual(merged.display, theirs.settings.display);
+    assert.deepEqual(merged.programmes, [{ id: 'kindness-7', startedOn: '2026-03-05' }, { id: 'gratitude-14', startedOn: '2026-03-01' }]);
+  });
+
+  it('keeps an explicitly left programme out across later backup combines', () => {
+    const mine = normalizeData({
+      settings: { ...settings({ programmes: [{ id: 'kindness-7', startedOn: '2026-03-05' }] }), programmeExplicit: ['kindness-7'] },
+    });
+    const left = normalizeData({
+      settings: { ...mine.settings, programmes: [], programmeExplicit: ['kindness-7'] },
+    });
+    const theirs = normalizeData({
+      settings: settings({ programmes: [{ id: 'kindness-7', startedOn: '2026-01-01' }, { id: 'gratitude-14', startedOn: '2026-03-01' }] }),
+    });
+
+    const firstCombine = mergeData(left, theirs).data;
+    assert.deepEqual(firstCombine.settings.programmes, [{ id: 'gratitude-14', startedOn: '2026-03-01' }]);
+    assert.deepEqual(firstCombine.settings.programmeExplicit, ['gratitude-14', 'kindness-7']);
+
+    const laterImport = mergeData(firstCombine, theirs).data.settings;
+    assert.deepEqual(laterImport.programmes, [{ id: 'gratitude-14', startedOn: '2026-03-01' }]);
+  });
+
+  it('carries an explicit leave choice from a backup into later combines', () => {
+    const mine = normalizeData(emptyData());
+    const theirs = normalizeData({ settings: { ...settings({}), programmeExplicit: ['kindness-7'] } });
+    const firstCombine = mergeData(mine, theirs).data;
+    assert.deepEqual(firstCombine.settings.programmes, []);
+    assert.deepEqual(firstCombine.settings.programmeExplicit, ['kindness-7']);
+
+    const laterImport = mergeData(firstCombine, normalizeData({
+      settings: settings({ programmes: [{ id: 'kindness-7', startedOn: '2026-01-01' }] }),
+    })).data.settings;
+    assert.deepEqual(laterImport.programmes, []);
+  });
+
+  it('preserves explicit default display choices while filling unchosen values', () => {
+    const mine = normalizeData(setDisplay(emptyData(), 'textSize', 'normal'));
+    const theirs = normalizeData({ settings: { display: { textSize: 'large' } } });
+    const merged = mergeData(mine, theirs).data.settings;
+    assert.equal(merged.display.textSize, 'normal');
+    assert.equal(merged.displayExplicit.textSize, true);
+
+    const legacyMine = normalizeData({ settings: { display: { textSize: 'normal' } } });
+    const legacyMerge = mergeData(legacyMine, theirs).data.settings;
+    assert.equal(legacyMerge.display.textSize, 'large');
+    assert.equal(legacyMerge.displayExplicit.textSize, true);
+
+    const explicitDefault = normalizeData(setDisplay(emptyData(), 'motion', 'system'));
+    const firstMerge = mergeData(emptyData(), explicitDefault).data;
+    assert.equal(firstMerge.settings.displayExplicit.motion, true);
+    const laterImport = normalizeData(setDisplay(emptyData(), 'motion', 'reduce'));
+    const secondMerge = mergeData(firstMerge, laterImport).data.settings;
+    assert.equal(secondMerge.display.motion, 'system');
+    assert.equal(secondMerge.displayExplicit.motion, true);
+  });
+
+  it('preserves an explicitly cleared country while filling unchosen countries', () => {
+    const mine = normalizeData(setCountry(emptyData(), null));
+    const theirs = normalizeData({ settings: { country: 'IE' } });
+    const merged = mergeData(mine, theirs).data.settings;
+    assert.equal(merged.country, null);
+    assert.equal(merged.countryExplicit, true);
+
+    const legacyMine = normalizeData({ settings: { country: null } });
+    const legacyMerge = mergeData(legacyMine, theirs).data.settings;
+    assert.equal(legacyMerge.country, 'IE');
+    assert.equal(legacyMerge.countryExplicit, true);
+
+    const importedClear = normalizeData(setCountry(emptyData(), null));
+    const firstMerge = mergeData(emptyData(), importedClear).data;
+    const laterImport = mergeData(firstMerge, theirs).data.settings;
+    assert.equal(laterImport.country, null);
+    assert.equal(laterImport.countryExplicit, true);
+  });
+
+  it('counts choices as something to lose', () => {
+    assert.equal(hasAnythingSaved(emptyData()), false);
+    assert.equal(hasAnythingSaved(normalizeData({ settings: { country: 'IE' } })), true);
+    assert.equal(hasAnythingSaved(setCountry(emptyData(), null)), true);
+    assert.equal(hasAnythingSaved(setDisplay(emptyData(), 'textSize', 'normal')), true);
+  });
+
+  it('puts sleep in the spreadsheet', () => {
+    const csv = toCsv(normalizeData({ sleep: [night('2026-03-10', 4, 7.5), night('2026-03-09', null, 6)] }));
+    assert.ok(csv.includes('\r\n2026-03-10,Sleep,,,,,,Good,7.5\r\n'));
+    assert.ok(csv.includes('\r\n2026-03-09,Sleep,,,,,,,6\r\n'));
   });
 });

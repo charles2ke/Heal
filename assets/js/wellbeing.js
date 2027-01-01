@@ -19,6 +19,28 @@ export function moodFor(value) {
   return MOODS.find((mood) => mood.value === value) ?? null;
 }
 
+// To one decimal place, or null when there's nothing to average.
+export function averageMood(checkins) {
+  if (!checkins.length) return null;
+  const total = checkins.reduce((sum, checkin) => sum + checkin.mood, 0);
+  return Math.round((total / checkins.length) * 10) / 10;
+}
+
+// With fewer days than this on either side, a difference is mostly chance.
+export const MIN_COMPARE_DAYS = 3;
+
+// Average moods on the given dates and on the other days, or null until there are
+// enough days on both sides to compare.
+export function compareMoods(checkins, dates) {
+  const on = checkins.filter((checkin) => dates.has(checkin.date));
+  const other = checkins.filter((checkin) => !dates.has(checkin.date));
+  if (on.length < MIN_COMPARE_DAYS || other.length < MIN_COMPARE_DAYS) return null;
+  return {
+    on: { days: on.length, averageMood: averageMood(on) },
+    other: { days: other.length, averageMood: averageMood(other) },
+  };
+}
+
 export function checkinFor(data, date) {
   return data.checkins.find((checkin) => checkin.date === date) ?? null;
 }

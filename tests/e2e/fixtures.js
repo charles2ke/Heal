@@ -3,7 +3,7 @@ import { test as base, expect } from '@playwright/test';
 // A Tuesday. Playwright runs the browser in UTC (see playwright.config.js).
 export const TODAY = '2026-03-10';
 export const NOW = new Date(`${TODAY}T09:00:00Z`);
-export const STORAGE_KEY = 'heal:v1';
+export const STORAGE_KEY = 'heal:v2';
 
 export const test = base.extend({
   // Pin "now" so dates, streaks and the daily idea are predictable.
