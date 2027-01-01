@@ -336,6 +336,11 @@ main:focus {
   margin: 0;
 }
 
+.site-footer .sponsor-link {
+  padding: 12px;
+  text-align: center;
+}
+
 /* Building blocks */
 
 .panel {
