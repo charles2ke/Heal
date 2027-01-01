@@ -11,6 +11,11 @@ Notable changes to Heal are recorded here. The format follows [Keep a Changelog]
 - Architecture, deployment, configuration and operations notes in the README.
 - CI runs `npm run lint` and `npm audit --audit-level=high`; Dependabot checks npm packages and GitHub Actions weekly; CI actions are pinned to commit SHAs.
 
+### Changed
+
+- Contributor tools require Node.js 22.18 or later in the 22.x series, or Node.js 24 or later. Install dependencies and Chromium before generating icons or README screenshots, and reinstall Chromium after Playwright updates.
+- Contributor instructions cover manifest changes when regenerating the service worker and explain where fork pull requests can download test artifacts.
+
 ### Already in Heal
 
 This changelog starts after these features were built; see the commit history for detail.

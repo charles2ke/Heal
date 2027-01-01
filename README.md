@@ -185,7 +185,7 @@ GitHub Pages publishes Heal from the `main` branch, at [charles2ke.github.io/hea
 
 Releases are optional snapshots: the site always serves `main`. To cut one, using [semantic versioning](https://semver.org/) starting from `0.1.0`:
 
-1. On a branch, set the version with `npm version <version> --no-git-tag-version` (for the first release, `package.json` already says `0.1.0`).
+1. On a branch, check the version in `package.json`. If it differs from the release version, set it with `npm version <version> --no-git-tag-version`. If it already matches, skip that command; for the first `0.1.0` release, no version change is needed.
 2. In `CHANGELOG.md`, rename **Unreleased** to `[<version>] - YYYY-MM-DD` and add a new empty **Unreleased** section above it.
 3. Run `npm run sw:version` if any page, `manifest.webmanifest` or asset changed, open a pull request and merge it once CI passes.
 4. Identify the full commit SHA on `main` that merged the release changes, verify it includes the intended version and changelog, and use it in place of `<release-commit-sha>` below. Tag that commit explicitly (not whichever commit is currently checked out) and publish a GitHub release with the changelog entry:
