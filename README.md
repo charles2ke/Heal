@@ -131,13 +131,13 @@ Development tools require Node.js 22.18 or later in the 22.x series, or Node.js 
 
 ```sh
 npm ci
-npx playwright install chromium   # first time only
+npx playwright install chromium   # first time and after Playwright updates
 npm run lint                      # lint the code
 npm test                          # unit tests (Node's built-in test runner)
 npm run test:e2e                  # Playwright tests on desktop Chrome and Pixel 7
 ```
 
-The Playwright run starts its own server and saves full-page screenshots of every page, in light and dark themes, to `screenshots/`. On each pull request and push to `main`, CI lints the code, runs `npm audit --audit-level=high` and both test suites, and on pull requests comments with links to the screenshots and the Playwright report.
+The Playwright run starts its own server and saves full-page screenshots of every page, in light and dark themes, to `screenshots/`. On each pull request and push to `main`, CI lints the code, runs `npm audit --audit-level=high` and both test suites. For same-repository pull requests, CI comments with links to the screenshots and the Playwright report. For fork pull requests, that comment job is skipped; download the artifacts from the workflow run in the Actions tab instead.
 
 ## Change it
 
@@ -188,10 +188,10 @@ Releases are optional snapshots: the site always serves `main`. To cut one, usin
 1. On a branch, set the version with `npm version <version> --no-git-tag-version` (for the first release, `package.json` already says `0.1.0`).
 2. In `CHANGELOG.md`, rename **Unreleased** to `[<version>] - YYYY-MM-DD` and add a new empty **Unreleased** section above it.
 3. Run `npm run sw:version` if any page, `manifest.webmanifest` or asset changed, open a pull request and merge it once CI passes.
-4. Tag the merge commit on `main` and publish a GitHub release with the changelog entry:
+4. Identify the full commit SHA on `main` that merged the release changes, verify it includes the intended version and changelog, and use it in place of `<release-commit-sha>` below. Tag that commit explicitly (not whichever commit is currently checked out) and publish a GitHub release with the changelog entry:
 
    ```sh
-   git tag -a v<version> -m "Heal <version>"
+   git tag -a v<version> <release-commit-sha> -m "Heal <version>"
    git push origin v<version>
    gh release create v<version> --title "Heal <version>" --notes-file <notes>
    ```

@@ -17,7 +17,7 @@ Thanks for helping. Heal is a small, static, browser-only web app, so contributi
 
    ```sh
    npm ci
-   npx playwright install chromium   # first time only
+   npx playwright install chromium   # first time and after Playwright updates
    ```
 
 3. Run it locally with `npm start` (needs Python 3), then open http://127.0.0.1:4173.
@@ -32,7 +32,7 @@ Thanks for helping. Heal is a small, static, browser-only web app, so contributi
    ```
 
 7. Add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) for anything people will notice.
-8. Open a pull request that explains what changed and why. CI lints, runs `npm audit --audit-level=high` and both test suites, and links the screenshots.
+8. Open a pull request that explains what changed and why. CI lints, runs `npm audit --audit-level=high` and both test suites. Same-repository pull requests receive a comment linking the screenshots and Playwright report; for fork pull requests, download those artifacts from the workflow run in the Actions tab.
 
 ## Licence
 
